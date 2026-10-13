@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Распределение цен (Интерактивное)</title>
+<style>
+:root {
+    --bg: #eef4ff; --panel: #fff; --ink: #102039; --muted: #66758f;
+    --line: #d8e4f5; --blue: #0057d9; --blue2: #0a7cff; --blue3: #dcecff;
+    --wb: #456f9b; --red: #ee2d3b; --redsoft: #ffe0e3; --green: #0f9f6e;
+    --greensoft: #dff8ee; --orange: #f28b20; --orangesoft: #fff0dc;
+    --yellow: #ffdb15;
+    --shadow: 0 18px 50px rgba(18,48,92,.12);
+    
+    --color-sm: var(--red);
+    --color-wb: var(--wb);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; padding: 30px; color: var(--ink); background: var(--bg); font-family: Inter, "Segoe UI", Arial, sans-serif; }
+
+.shell { max-width: 1000px; margin: 0 auto; position: relative; }
+
+/* Tabs */
+.tabs { display: flex; gap: 8px; margin: 0 0 20px 0; flex-wrap: wrap; align-items: center; }
+.tab { position: relative; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: rgba(255,255,255,.78); color: #063b88; border-radius: 999px; padding: 9px 16px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s; }
+.tab.active { color: #fff; border-color: var(--blue); background: var(--blue); box-shadow: 0 10px 24px rgba(0,87,217,.22); }
+.tab:hover:not(.active) { background: #fff; border-color: #b9d2f8; }
+
+/* Badges inside tab */
+.tab-badge { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 800; }
+.tab-badge.bg-red { background: var(--red); color: #fff; margin-left: 2px;}
+.tab-badge.bg-yellow { background: var(--yellow); color: #000; margin-left: -2px; }
+
+/* Insights Block */
+.insights-container { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.insight-row { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px; background: rgba(255, 255, 255, 0.6); border-radius: 8px; font-size: 13px; line-height: 1.5; font-weight: 500; }
+.insight-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin-top: 2px; }
+.insight-dot.bg-red { background: var(--red); }
+.insight-dot.bg-yellow { background: var(--yellow); }
+.insight-text { flex-grow: 1; }
+.insight-text strong { font-weight: 800; color: var(--ink); }
+
+.btn-show { background: #133c5e; color: #fff; border: 1px solid #092135; padding: 4px 14px; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; margin-left: 10px; transition: all 0.2s; vertical-align: middle; }
+.btn-show:hover { background: #1a517e; }
+.btn-show.active { background: #0f9f6e; border-color: #0b7852; box-shadow: 0 4px 10px rgba(15,159,110,.2); }
+
+/* Card */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px 10px; border-bottom: 1px solid var(--line); }
+.card-title { margin: 0; font-size: 18px; line-height: 1.15; }
+.card-body { padding: 24px; position: relative; }
+
+/* Chart SVG */
+.svg-container { width: 100%; max-width: 800px; margin: 0 auto; display: block; overflow: visible; transition: all 0.3s ease; }
+.grid-line { stroke: var(--line); stroke-width: 1; }
+.axis { stroke: #c9d8ec; stroke-width: 1; }
+.axis-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.axis-title { fill: var(--ink); font-size: 13px; font-weight: 800; text-anchor: middle; }
+
+.bar-red { fill: var(--color-sm); fill-opacity: 0.35; stroke: var(--ink); stroke-width: 0.8; stroke-opacity: 0.6; mix-blend-mode: multiply; transition: all 0.25s; pointer-events: none; }
+.bar-purple { fill: var(--color-wb); fill-opacity: 0.4; stroke: var(--ink); stroke-width: 0.8; stroke-opacity: 0.6; mix-blend-mode: multiply; transition: all 0.25s; pointer-events: none; }
+
+.line-red { fill: none; stroke: var(--color-sm); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; transition: all 0.25s; }
+.line-purple { fill: none; stroke: var(--color-wb); stroke-width: 2.5; stroke-linejoin: round; pointer-events: none; transition: all 0.25s; }
+
+.dot-red { fill: var(--color-sm); pointer-events: none; transition: r 0.2s, opacity 0.2s; }
+.dot-purple { fill: var(--color-wb); pointer-events: none; transition: r 0.2s, opacity 0.2s; }
+
+/* Interactive Hover Areas */
+.hover-rect { fill: transparent; cursor: crosshair; }
+
+/* Focus Mode Overlay */
+.svg-container.has-focus .bar-red,
+.svg-container.has-focus .bar-purple { fill-opacity: 0.05 !important; stroke-opacity: 0.1 !important; }
+.svg-container.has-focus .line-red,
+.svg-container.has-focus .line-purple { stroke-opacity: 0.15; }
+.svg-container.has-focus .dot-red,
+.svg-container.has-focus .dot-purple { opacity: 0.15; }
+
+/* Highlighted Bars in Focus Mode */
+.svg-container.has-focus .hover-group.focused .bar-red { fill-opacity: 0.6 !important; stroke-opacity: 1 !important; stroke: var(--red); stroke-width: 1.5; }
+.svg-container.has-focus .hover-group.focused .bar-purple { fill-opacity: 0.65 !important; stroke-opacity: 1 !important; stroke: var(--wb); stroke-width: 1.5; }
+.svg-container.has-focus .hover-group.focused .dot-red,
+.svg-container.has-focus .hover-group.focused .dot-purple { opacity: 1; }
+
+/* Active State (Hover) */
+.hover-group.active .bar-red { fill-opacity: 0.7; stroke-width: 1.2; }
+.hover-group.active .bar-purple { fill-opacity: 0.75; stroke-width: 1.2; }
+.hover-group.active .dot-red { r: 5; }
+.hover-group.active .dot-purple { r: 5; }
+
+/* Hover Guide Line */
+.hover-line { stroke: var(--ink); stroke-dasharray: 4; stroke-width: 1; opacity: 0; pointer-events: none; transition: opacity 0.1s; }
+.hover-line.visible { opacity: 0.3; }
+
+/* Tooltip */
+#tooltip {
+    position: absolute;
+    background: #fff;
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgba(16,32,57,.15);
+    border-radius: 6px;
+    padding: 10px 14px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+    z-index: 100;
+    font-size: 12px;
+    min-width: 160px;
+    transform: translate(-50%, -10px);
+}
+
+#tooltip.visible { opacity: 1; }
+
+.tt-header { font-weight: 800; color: var(--ink); margin-bottom: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px; font-size: 13px; }
+.tt-section-title { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 800; letter-spacing: 0.5px; margin: 6px 0 4px; }
+.tt-divider { height: 1px; background: var(--line); margin: 6px -14px; opacity: 0.5; }
+.tt-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 16px; }
+.tt-row:last-child { margin-bottom: 0; }
+
+.tt-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; }
+.tt-dot { width: 8px; height: 8px; border-radius: 2px; }
+.tt-dot.sm { background: var(--color-sm); }
+.tt-dot.wb { background: var(--color-wb); }
+.tt-dot.line-style { border-radius: 50%; width: 6px; height: 6px; margin: 0 1px; }
+.tt-val { font-weight: 800; color: var(--ink); text-align: right; }
+
+/* Slider Control */
+.group-control { display: flex; align-items: center; gap: 16px; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); max-width: 600px; }
+.control-label { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.styled-slider { -webkit-appearance: none; width: 100%; height: 6px; background: #e7effb; border-radius: 3px; outline: none; }
+.styled-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 20px; background: var(--blue); cursor: pointer; border-radius: 3px; box-shadow: 0 2px 5px rgba(0,87,217,.3); }
+.control-value { font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; min-width: 45px; }
+
+/* Legend inside card head */
+.legend-mini { display: flex; gap: 14px; font-size: 12px; font-weight: 700; color: var(--muted); align-items: center; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-color { width: 12px; height: 12px; border-radius: 3px; }
+.legend-color.sm { background: var(--color-sm); opacity: 0.6; border: 1px solid var(--ink); }
+.legend-color.wb { background: var(--color-wb); opacity: 0.6; border: 1px solid var(--ink); }
+
+</style>
+</head>
+<body>
+<main class="shell">
+    <nav class="tabs">
+        <div class="tab active">
+            Ценовое позиционирование
+            <span class="tab-badge bg-red">1</span>
+            <span class="tab-badge bg-yellow">2</span>
+        </div>
+        <div class="tab">Анализ брендов</div>
+        <div class="tab">Характеристики</div>
+        <div class="tab">Бестселлеры</div>
+    </nav>
+    
+    <!-- Инсайты и управление фокусом -->
+    <div class="insights-container">
+        <div class="insight-row">
+            <div class="insight-dot bg-red"></div>
+            <div class="insight-text">
+                Главная «сладкая зона» массового рынка находится в коридоре <strong>1 500 – 3 000 руб.</strong> Для кратного масштабирования объема продаж (в штуках) платформе SM необходимо агрессивно зайти в этот сегмент.
+                <button class="btn-show" data-ranges="1500 - 2000 ₽,2000 - 2500 ₽,2500 - 3000 ₽">показать</button>
+            </div>
+        </div>
+        <div class="insight-row">
+            <div class="insight-dot bg-yellow"></div>
+            <div class="insight-text">
+                <strong>Пробел SM.</strong> В коридоре <strong>0 – 1 500 руб.</strong> наблюдается глубокий дефицит ультра-бюджетного предложения (выручка SM: 21.7 млн руб., WB: 218.5 млн руб.).
+                <button class="btn-show" data-ranges="0 - 500 ₽,500 - 1000 ₽,1000 - 1500 ₽">показать</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-head">
+            <h3 class="card-title">Распределение цен</h3>
+            <div class="legend-mini">
+                <div class="legend-item"><div class="legend-color sm"></div> SM</div>
+                <div class="legend-item"><div class="legend-color wb"></div> WB</div>
+            </div>
+        </div>
+        
+        <div class="card-body" id="chart-container">
+            <div id="tooltip">
+                <div class="tt-header" id="tt-range">0 - 500 ₽</div>
+                <div class="tt-section-title">Количество товаров (SKU)</div>
+                <div class="tt-row">
+                    <div class="tt-label"><div class="tt-dot sm"></div> SM</div>
+                    <div class="tt-val" id="tt-sm-bar">0</div>
+                </div>
+                <div class="tt-row">
+                    <div class="tt-label"><div class="tt-dot wb"></div> WB</div>
+                    <div class="tt-val" id="tt-wb-bar">0</div>
+                </div>
+                <div class="tt-divider"></div>
+                <div class="tt-section-title">Выручка</div>
+                <div class="tt-row">
+                    <div class="tt-label"><div class="tt-dot sm line-style"></div> SM</div>
+                    <div class="tt-val" id="tt-sm-line">0 ₽</div>
+                </div>
+                <div class="tt-row">
+                    <div class="tt-label"><div class="tt-dot wb line-style"></div> WB</div>
+                    <div class="tt-val" id="tt-wb-line">0 ₽</div>
+                </div>
+            </div>
+<svg class="svg-container" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+<line x1="60" y1="420.0" x2="770" y2="420.0" class="grid-line"/>
+<text x="50" y="424.0" class="axis-label" text-anchor="end">0</text>
+<line x1="60" y1="340.0" x2="770" y2="340.0" class="grid-line"/>
+<text x="50" y="344.0" class="axis-label" text-anchor="end">50</text>
+<line x1="60" y1="260.0" x2="770" y2="260.0" class="grid-line"/>
+<text x="50" y="264.0" class="axis-label" text-anchor="end">100</text>
+<line x1="60" y1="180.0" x2="770" y2="180.0" class="grid-line"/>
+<text x="50" y="184.0" class="axis-label" text-anchor="end">150</text>
+<line x1="60" y1="100.0" x2="770" y2="100.0" class="grid-line"/>
+<text x="50" y="104.0" class="axis-label" text-anchor="end">200</text>
+<line x1="60" y1="20.0" x2="770" y2="20.0" class="grid-line"/>
+<text x="50" y="24.0" class="axis-label" text-anchor="end">250</text>
+<line x1="60.0" y1="20" x2="60.0" y2="420" class="grid-line"/>
+<text x="60.0" y="435" class="axis-label" transform="rotate(-45 60.0 435)" text-anchor="end">0</text>
+<line x1="114.61538461538461" y1="20" x2="114.61538461538461" y2="420" class="grid-line"/>
+<text x="114.61538461538461" y="435" class="axis-label" transform="rotate(-45 114.61538461538461 435)" text-anchor="end">1000</text>
+<line x1="169.23076923076923" y1="20" x2="169.23076923076923" y2="420" class="grid-line"/>
+<text x="169.23076923076923" y="435" class="axis-label" transform="rotate(-45 169.23076923076923 435)" text-anchor="end">2000</text>
+<line x1="223.84615384615387" y1="20" x2="223.84615384615387" y2="420" class="grid-line"/>
+<text x="223.84615384615387" y="435" class="axis-label" transform="rotate(-45 223.84615384615387 435)" text-anchor="end">3000</text>
+<line x1="278.46153846153845" y1="20" x2="278.46153846153845" y2="420" class="grid-line"/>
+<text x="278.46153846153845" y="435" class="axis-label" transform="rotate(-45 278.46153846153845 435)" text-anchor="end">4000</text>
+<line x1="333.0769230769231" y1="20" x2="333.0769230769231" y2="420" class="grid-line"/>
+<text x="333.0769230769231" y="435" class="axis-label" transform="rotate(-45 333.0769230769231 435)" text-anchor="end">5000</text>
+<line x1="387.69230769230774" y1="20" x2="387.69230769230774" y2="420" class="grid-line"/>
+<text x="387.69230769230774" y="435" class="axis-label" transform="rotate(-45 387.69230769230774 435)" text-anchor="end">6000</text>
+<line x1="442.30769230769226" y1="20" x2="442.30769230769226" y2="420" class="grid-line"/>
+<text x="442.30769230769226" y="435" class="axis-label" transform="rotate(-45 442.30769230769226 435)" text-anchor="end">7000</text>
+<line x1="496.92307692307696" y1="20" x2="496.92307692307696" y2="420" class="grid-line"/>
+<text x="496.92307692307696" y="435" class="axis-label" transform="rotate(-45 496.92307692307696 435)" text-anchor="end">8000</text>
+<line x1="551.5384615384615" y1="20" x2="551.5384615384615" y2="420" class="grid-line"/>
+<text x="551.5384615384615" y="435" class="axis-label" transform="rotate(-45 551.5384615384615 435)" text-anchor="end">9000</text>
+<line x1="606.1538461538462" y1="20" x2="606.1538461538462" y2="420" class="grid-line"/>
+<text x="606.1538461538462" y="435" class="axis-label" transform="rotate(-45 606.1538461538462 435)" text-anchor="end">10000</text>
+<line x1="660.7692307692307" y1="20" x2="660.7692307692307" y2="420" class="grid-line"/>
+<text x="660.7692307692307" y="435" class="axis-label" transform="rotate(-45 660.7692307692307 435)" text-anchor="end">11000</text>
+<line x1="715.3846153846155" y1="20" x2="715.3846153846155" y2="420" class="grid-line"/>
+<text x="715.3846153846155" y="435" class="axis-label" transform="rotate(-45 715.3846153846155 435)" text-anchor="end">12000</text>
+<line x1="770.0" y1="20" x2="770.0" y2="420" class="grid-line"/>
+<text x="770.0" y="435" class="axis-label" transform="rotate(-45 770.0 435)" text-anchor="end">13000</text>
+<text x="15" y="220.0" class="axis-title" transform="rotate(-90 15 220.0)">Количество товаров (SKU)</text>
+<text x="415.0" y="490" class="axis-title">Цена (₽)</text>
+<line x1="60" y1="420" x2="770" y2="420" class="axis"/>
+<line x1="60" y1="20" x2="60" y2="420" class="axis"/>
+<line x1="0" y1="20" x2="0" y2="420" id="hover-guide" class="hover-line"/>
+<polyline points="73.65384615384616,404.0 100.96153846153847,400.8 128.26923076923077,348.0 155.57692307692307,340.0 182.8846153846154,260.0 210.19230769230768,220.0 237.5,244.0 264.80769230769226,164.0 292.11538461538464,100.0 319.4230769230769,84.0 346.7307692307692,100.0 374.03846153846155,96.79999999999995 401.34615384615387,308.0 428.6538461538462,236.0 455.96153846153845,340.0 483.2692307692308,388.0 510.57692307692304,391.2 537.8846153846155,391.2 565.1923076923077,394.4 592.5,396.0 619.8076923076923,397.6 647.1153846153845,396.0 674.4230769230769,397.6 701.7307692307693,397.6 729.0384615384615,394.4 756.3461538461538,397.6" class="line-purple"/>
+<polyline points="73.65384615384616,404.0 100.96153846153847,396.0 128.26923076923077,340.0 155.57692307692307,44.0 182.8846153846154,28.0 210.19230769230768,148.0 237.5,340.0 264.80769230769226,364.0 292.11538461538464,359.2 319.4230769230769,352.8 346.7307692307692,388.0 374.03846153846155,391.2 401.34615384615387,396.0 428.6538461538462,394.4 455.96153846153845,400.8 483.2692307692308,396.0 510.57692307692304,399.2 537.8846153846155,397.6 565.1923076923077,400.8 592.5,400.8 619.8076923076923,402.4 647.1153846153845,402.4 674.4230769230769,402.4 701.7307692307693,400.8 729.0384615384615,402.4 756.3461538461538,402.4" class="line-red"/>
+<g class="hover-group" data-range="0 - 500 ₽" data-sm="5" data-wb="0" data-sm-line="500 000" data-wb-line="500 000">
+<rect x="60.0" y="412.0" width="27.307692307692307" height="8.0" class="bar-red"/>
+<circle cx="73.65384615384616" cy="404.0" r="3" class="dot-purple"/>
+<circle cx="73.65384615384616" cy="404.0" r="3" class="dot-red"/>
+<rect x="60.0" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="500 - 1000 ₽" data-sm="10" data-wb="0" data-sm-line="750 000" data-wb-line="600 000">
+<rect x="87.3076923076923" y="404.0" width="27.307692307692307" height="16.0" class="bar-red"/>
+<circle cx="100.96153846153847" cy="400.8" r="3" class="dot-purple"/>
+<circle cx="100.96153846153847" cy="396.0" r="3" class="dot-red"/>
+<rect x="87.3076923076923" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="1000 - 1500 ₽" data-sm="80" data-wb="5" data-sm-line="2 500 000" data-wb-line="2 250 000">
+<rect x="114.61538461538461" y="412.0" width="27.307692307692307" height="8.0" class="bar-purple"/>
+<rect x="114.61538461538461" y="292.0" width="27.307692307692307" height="128.0" class="bar-red"/>
+<circle cx="128.26923076923077" cy="348.0" r="3" class="dot-purple"/>
+<circle cx="128.26923076923077" cy="340.0" r="3" class="dot-red"/>
+<rect x="114.61538461538461" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="1500 - 2000 ₽" data-sm="215" data-wb="25" data-sm-line="11 750 000" data-wb-line="2 500 000">
+<rect x="141.92307692307693" y="380.0" width="27.307692307692307" height="40.0" class="bar-purple"/>
+<rect x="141.92307692307693" y="76.0" width="27.307692307692307" height="344.0" class="bar-red"/>
+<circle cx="155.57692307692307" cy="340.0" r="3" class="dot-purple"/>
+<circle cx="155.57692307692307" cy="44.0" r="3" class="dot-red"/>
+<rect x="141.92307692307693" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="2000 - 2500 ₽" data-sm="220" data-wb="45" data-sm-line="12 250 000" data-wb-line="5 000 000">
+<rect x="169.23076923076923" y="348.0" width="27.307692307692307" height="72.0" class="bar-purple"/>
+<rect x="169.23076923076923" y="68.0" width="27.307692307692307" height="352.0" class="bar-red"/>
+<circle cx="182.8846153846154" cy="260.0" r="3" class="dot-purple"/>
+<circle cx="182.8846153846154" cy="28.0" r="3" class="dot-red"/>
+<rect x="169.23076923076923" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="2500 - 3000 ₽" data-sm="242" data-wb="60" data-sm-line="8 500 000" data-wb-line="6 250 000">
+<rect x="196.53846153846155" y="324.0" width="27.307692307692307" height="96.0" class="bar-purple"/>
+<rect x="196.53846153846155" y="32.80000000000001" width="27.307692307692307" height="387.2" class="bar-red"/>
+<circle cx="210.19230769230768" cy="220.0" r="3" class="dot-purple"/>
+<circle cx="210.19230769230768" cy="148.0" r="3" class="dot-red"/>
+<rect x="196.53846153846155" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="3000 - 3500 ₽" data-sm="80" data-wb="78" data-sm-line="2 500 000" data-wb-line="5 500 000">
+<rect x="223.84615384615387" y="295.2" width="27.307692307692307" height="124.80000000000001" class="bar-purple"/>
+<rect x="223.84615384615387" y="292.0" width="27.307692307692307" height="128.0" class="bar-red"/>
+<circle cx="237.5" cy="244.0" r="3" class="dot-purple"/>
+<circle cx="237.5" cy="340.0" r="3" class="dot-red"/>
+<rect x="223.84615384615387" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="3500 - 4000 ₽" data-sm="25" data-wb="125" data-sm-line="1 750 000" data-wb-line="8 000 000">
+<rect x="251.15384615384613" y="220.0" width="27.307692307692307" height="200.0" class="bar-purple"/>
+<rect x="251.15384615384613" y="380.0" width="27.307692307692307" height="40.0" class="bar-red"/>
+<circle cx="264.80769230769226" cy="164.0" r="3" class="dot-purple"/>
+<circle cx="264.80769230769226" cy="364.0" r="3" class="dot-red"/>
+<rect x="251.15384615384613" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="4000 - 4500 ₽" data-sm="28" data-wb="108" data-sm-line="1 900 000" data-wb-line="10 000 000">
+<rect x="278.46153846153845" y="247.2" width="27.307692307692307" height="172.8" class="bar-purple"/>
+<rect x="278.46153846153845" y="375.2" width="27.307692307692307" height="44.80000000000001" class="bar-red"/>
+<circle cx="292.11538461538464" cy="100.0" r="3" class="dot-purple"/>
+<circle cx="292.11538461538464" cy="359.2" r="3" class="dot-red"/>
+<rect x="278.46153846153845" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="4500 - 5000 ₽" data-sm="25" data-wb="95" data-sm-line="2 100 000" data-wb-line="10 500 000">
+<rect x="305.7692307692308" y="268.0" width="27.307692307692307" height="152.0" class="bar-purple"/>
+<rect x="305.7692307692308" y="380.0" width="27.307692307692307" height="40.0" class="bar-red"/>
+<circle cx="319.4230769230769" cy="84.0" r="3" class="dot-purple"/>
+<circle cx="319.4230769230769" cy="352.8" r="3" class="dot-red"/>
+<rect x="305.7692307692308" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="5000 - 5500 ₽" data-sm="30" data-wb="70" data-sm-line="1 000 000" data-wb-line="10 000 000">
+<rect x="333.0769230769231" y="308.0" width="27.307692307692307" height="112.0" class="bar-purple"/>
+<rect x="333.0769230769231" y="372.0" width="27.307692307692307" height="48.0" class="bar-red"/>
+<circle cx="346.7307692307692" cy="100.0" r="3" class="dot-purple"/>
+<circle cx="346.7307692307692" cy="388.0" r="3" class="dot-red"/>
+<rect x="333.0769230769231" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="5500 - 6000 ₽" data-sm="20" data-wb="50" data-sm-line="900 000" data-wb-line="10 100 000">
+<rect x="360.38461538461536" y="340.0" width="27.307692307692307" height="80.0" class="bar-purple"/>
+<rect x="360.38461538461536" y="388.0" width="27.307692307692307" height="32.0" class="bar-red"/>
+<circle cx="374.03846153846155" cy="96.79999999999995" r="3" class="dot-purple"/>
+<circle cx="374.03846153846155" cy="391.2" r="3" class="dot-red"/>
+<rect x="360.38461538461536" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="6000 - 6500 ₽" data-sm="5" data-wb="52" data-sm-line="750 000" data-wb-line="3 500 000">
+<rect x="387.69230769230774" y="336.8" width="27.307692307692307" height="83.19999999999999" class="bar-purple"/>
+<rect x="387.69230769230774" y="412.0" width="27.307692307692307" height="8.0" class="bar-red"/>
+<circle cx="401.34615384615387" cy="308.0" r="3" class="dot-purple"/>
+<circle cx="401.34615384615387" cy="396.0" r="3" class="dot-red"/>
+<rect x="387.69230769230774" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="6500 - 7000 ₽" data-sm="3" data-wb="30" data-sm-line="800 000" data-wb-line="5 750 000">
+<rect x="415.0" y="372.0" width="27.307692307692307" height="48.0" class="bar-purple"/>
+<rect x="415.0" y="415.2" width="27.307692307692307" height="4.800000000000011" class="bar-red"/>
+<circle cx="428.6538461538462" cy="236.0" r="3" class="dot-purple"/>
+<circle cx="428.6538461538462" cy="394.4" r="3" class="dot-red"/>
+<rect x="415.0" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="7000 - 7500 ₽" data-sm="2" data-wb="15" data-sm-line="600 000" data-wb-line="2 500 000">
+<rect x="442.30769230769226" y="396.0" width="27.307692307692307" height="24.0" class="bar-purple"/>
+<rect x="442.30769230769226" y="416.8" width="27.307692307692307" height="3.1999999999999886" class="bar-red"/>
+<circle cx="455.96153846153845" cy="340.0" r="3" class="dot-purple"/>
+<circle cx="455.96153846153845" cy="400.8" r="3" class="dot-red"/>
+<rect x="442.30769230769226" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="7500 - 8000 ₽" data-sm="2" data-wb="10" data-sm-line="750 000" data-wb-line="1 000 000">
+<rect x="469.6153846153846" y="404.0" width="27.307692307692307" height="16.0" class="bar-purple"/>
+<rect x="469.6153846153846" y="416.8" width="27.307692307692307" height="3.1999999999999886" class="bar-red"/>
+<circle cx="483.2692307692308" cy="388.0" r="3" class="dot-purple"/>
+<circle cx="483.2692307692308" cy="396.0" r="3" class="dot-red"/>
+<rect x="469.6153846153846" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="8000 - 8500 ₽" data-sm="1" data-wb="5" data-sm-line="650 000" data-wb-line="900 000">
+<rect x="496.92307692307696" y="412.0" width="27.307692307692307" height="8.0" class="bar-purple"/>
+<rect x="496.92307692307696" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-red"/>
+<circle cx="510.57692307692304" cy="391.2" r="3" class="dot-purple"/>
+<circle cx="510.57692307692304" cy="399.2" r="3" class="dot-red"/>
+<rect x="496.92307692307696" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="8500 - 9000 ₽" data-sm="1" data-wb="5" data-sm-line="700 000" data-wb-line="900 000">
+<rect x="524.2307692307693" y="412.0" width="27.307692307692307" height="8.0" class="bar-purple"/>
+<rect x="524.2307692307693" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-red"/>
+<circle cx="537.8846153846155" cy="391.2" r="3" class="dot-purple"/>
+<circle cx="537.8846153846155" cy="397.6" r="3" class="dot-red"/>
+<rect x="524.2307692307693" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="9000 - 9500 ₽" data-sm="1" data-wb="4" data-sm-line="600 000" data-wb-line="800 000">
+<rect x="551.5384615384615" y="413.6" width="27.307692307692307" height="6.399999999999977" class="bar-purple"/>
+<rect x="551.5384615384615" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-red"/>
+<circle cx="565.1923076923077" cy="394.4" r="3" class="dot-purple"/>
+<circle cx="565.1923076923077" cy="400.8" r="3" class="dot-red"/>
+<rect x="551.5384615384615" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="9500 - 10000 ₽" data-sm="0" data-wb="3" data-sm-line="600 000" data-wb-line="750 000">
+<rect x="578.8461538461538" y="415.2" width="27.307692307692307" height="4.800000000000011" class="bar-purple"/>
+<circle cx="592.5" cy="396.0" r="3" class="dot-purple"/>
+<circle cx="592.5" cy="400.8" r="3" class="dot-red"/>
+<rect x="578.8461538461538" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="10000 - 10500 ₽" data-sm="0" data-wb="2" data-sm-line="550 000" data-wb-line="700 000">
+<rect x="606.1538461538462" y="416.8" width="27.307692307692307" height="3.1999999999999886" class="bar-purple"/>
+<circle cx="619.8076923076923" cy="397.6" r="3" class="dot-purple"/>
+<circle cx="619.8076923076923" cy="402.4" r="3" class="dot-red"/>
+<rect x="606.1538461538462" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="10500 - 11000 ₽" data-sm="0" data-wb="2" data-sm-line="550 000" data-wb-line="750 000">
+<rect x="633.4615384615385" y="416.8" width="27.307692307692307" height="3.1999999999999886" class="bar-purple"/>
+<circle cx="647.1153846153845" cy="396.0" r="3" class="dot-purple"/>
+<circle cx="647.1153846153845" cy="402.4" r="3" class="dot-red"/>
+<rect x="633.4615384615385" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="11000 - 11500 ₽" data-sm="0" data-wb="1" data-sm-line="550 000" data-wb-line="700 000">
+<rect x="660.7692307692307" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-purple"/>
+<circle cx="674.4230769230769" cy="397.6" r="3" class="dot-purple"/>
+<circle cx="674.4230769230769" cy="402.4" r="3" class="dot-red"/>
+<rect x="660.7692307692307" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="11500 - 12000 ₽" data-sm="0" data-wb="1" data-sm-line="600 000" data-wb-line="700 000">
+<rect x="688.0769230769231" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-purple"/>
+<circle cx="701.7307692307693" cy="397.6" r="3" class="dot-purple"/>
+<circle cx="701.7307692307693" cy="400.8" r="3" class="dot-red"/>
+<rect x="688.0769230769231" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="12000 - 12500 ₽" data-sm="0" data-wb="1" data-sm-line="550 000" data-wb-line="800 000">
+<rect x="715.3846153846155" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-purple"/>
+<circle cx="729.0384615384615" cy="394.4" r="3" class="dot-purple"/>
+<circle cx="729.0384615384615" cy="402.4" r="3" class="dot-red"/>
+<rect x="715.3846153846155" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+<g class="hover-group" data-range="12500 - 13000 ₽" data-sm="0" data-wb="1" data-sm-line="550 000" data-wb-line="700 000">
+<rect x="742.6923076923077" y="418.4" width="27.307692307692307" height="1.6000000000000227" class="bar-purple"/>
+<circle cx="756.3461538461538" cy="397.6" r="3" class="dot-purple"/>
+<circle cx="756.3461538461538" cy="402.4" r="3" class="dot-red"/>
+<rect x="742.6923076923077" y="20" width="27.307692307692307" height="400" class="hover-rect"/>
+</g>
+</svg>
+            <div class="group-control">
+                <span class="control-label">Шаг группировки:</span>
+                <input type="range" min="100" max="2000" step="100" value="500" class="styled-slider">
+                <span class="control-value">500 ₽</span>
+            </div>
+        </div>
+    </div>
+</main>
+<script>
+    const slider = document.querySelector('.styled-slider');
+    const valueDisplay = document.querySelector('.control-value');
+    slider.addEventListener('input', (e) => {
+        valueDisplay.textContent = e.target.value + ' ₽';
+    });
+
+    // --- Interaction Logic ---
+    const groups = document.querySelectorAll('.hover-group');
+    const tooltip = document.getElementById('tooltip');
+    const ttRange = document.getElementById('tt-range');
+    const guideLine = document.getElementById('hover-guide');
+    const cardBody = document.getElementById('chart-container');
+    
+    // --- Focus Logic (Инсайты) ---
+    const showButtons = document.querySelectorAll('.btn-show');
+    const svgContainer = document.querySelector('.svg-container');
+
+    showButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const isActive = btn.classList.contains('active');
+            
+            // Сбрасываем все активные состояния
+            showButtons.forEach(b => { 
+                b.classList.remove('active'); 
+                b.textContent = 'показать'; 
+            });
+            groups.forEach(g => g.classList.remove('focused'));
+            svgContainer.classList.remove('has-focus');
+            
+            // Если кнопка не была активна, включаем фокус
+            if (!isActive) {
+                btn.classList.add('active');
+                btn.textContent = 'сбросить';
+                svgContainer.classList.add('has-focus');
+                
+                const targetRanges = btn.dataset.ranges.split(',');
+                groups.forEach(g => {
+                    if (targetRanges.includes(g.dataset.range)) {
+                        g.classList.add('focused');
+                    }
+                });
+            }
+        });
+    });
+
+    groups.forEach(group => {
+        group.addEventListener('mouseenter', (e) => {
+            group.classList.add('active');
+            
+            const hoverRect = group.querySelector('.hover-rect');
+            const rectBox = hoverRect.getBoundingClientRect();
+            const containerBox = cardBody.getBoundingClientRect();
+            const centerX = (rectBox.left - containerBox.left) + (rectBox.width / 2);
+            
+            guideLine.setAttribute('x1', hoverRect.getAttribute('x'));
+            guideLine.setAttribute('x2', hoverRect.getAttribute('x'));
+            guideLine.classList.add('visible');
+
+            ttRange.textContent = group.dataset.range;
+            document.getElementById('tt-sm-bar').textContent = group.dataset.sm + ' шт';
+            document.getElementById('tt-wb-bar').textContent = group.dataset.wb + ' шт';
+            document.getElementById('tt-sm-line').textContent = group.dataset.smLine + ' ₽';
+            document.getElementById('tt-wb-line').textContent = group.dataset.wbLine + ' ₽';
+            
+            const relativeY = e.clientY - containerBox.top;
+            
+            tooltip.style.left = `${centerX}px`;
+            tooltip.style.top = `${relativeY - 20}px`;
+            tooltip.classList.add('visible');
+        });
+
+        group.addEventListener('mousemove', (e) => {
+            const containerBox = cardBody.getBoundingClientRect();
+            const relativeY = e.clientY - containerBox.top;
+            tooltip.style.top = `${relativeY - 20}px`;
+        });
+
+        group.addEventListener('mouseleave', () => {
+            group.classList.remove('active');
+            tooltip.classList.remove('visible');
+            guideLine.classList.remove('visible');
+        });
+    });
+</script>
+</body>
+</html>

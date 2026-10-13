@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Анализ брендов (Интерактивное)</title>
+<style>
+:root {
+    --bg: #eef4ff; --panel: #fff; --ink: #102039; --muted: #66758f;
+    --line: #d8e4f5; --blue: #0057d9; --wb: #456f9b; --red: #ee2d3b;
+    --yellow: #ffdb15; --shadow: 0 18px 50px rgba(18,48,92,.12);
+    --color-sm: var(--red);
+    --color-wb: var(--wb);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; padding: 30px; color: var(--ink); background: var(--bg); font-family: Inter, "Segoe UI", Arial, sans-serif; }
+
+.shell { max-width: 1000px; margin: 0 auto; position: relative; }
+
+/* Tabs */
+.tabs { display: flex; gap: 8px; margin: 0 0 20px 0; flex-wrap: wrap; align-items: center; }
+.tab { position: relative; display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: rgba(255,255,255,.78); color: #063b88; border-radius: 999px; padding: 9px 16px; cursor: pointer; font-weight: 700; font-size: 13px; transition: all 0.2s; }
+.tab.active { color: #fff; border-color: var(--blue); background: var(--blue); box-shadow: 0 10px 24px rgba(0,87,217,.22); }
+.tab:hover:not(.active) { background: #fff; border-color: #b9d2f8; }
+
+.tab-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800; }
+.tab-badge.bg-yellow { background: var(--yellow); color: #000; margin-left: 2px; }
+
+/* Insights Block */
+.insights-container { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.insight-row { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px; background: rgba(255, 255, 255, 0.6); border-radius: 8px; font-size: 13px; line-height: 1.5; font-weight: 500; }
+.insight-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin-top: 2px; }
+.insight-dot.bg-yellow { background: var(--yellow); }
+.insight-text { flex-grow: 1; }
+.insight-text strong { font-weight: 800; color: var(--ink); }
+
+.btn-show { background: #133c5e; color: #fff; border: 1px solid #092135; padding: 4px 14px; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; margin-left: 10px; transition: all 0.2s; vertical-align: middle; }
+.btn-show:hover { background: #1a517e; }
+.btn-show.active { background: #0f9f6e; border-color: #0b7852; box-shadow: 0 4px 10px rgba(15,159,110,.2); }
+
+/* Card */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px 10px; border-bottom: 1px solid var(--line); }
+.card-title { margin: 0; font-size: 18px; line-height: 1.15; }
+.card-body { padding: 30px 24px; position: relative; }
+
+.legend-mini { display: flex; gap: 14px; font-size: 12px; font-weight: 700; color: var(--muted); align-items: center; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-color { width: 12px; height: 12px; border-radius: 3px; }
+.legend-color.sm { background: var(--color-sm); opacity: 0.85; border: 1px solid rgba(0,0,0,0.1); }
+.legend-color.wb { background: var(--color-wb); opacity: 0.85; border: 1px solid rgba(0,0,0,0.1); }
+
+/* Brand Chart specific styles */
+.brand-chart { display: flex; flex-direction: column; gap: 18px; max-width: 800px; margin: 0 auto; }
+.brand-row { display: flex; align-items: center; gap: 20px; transition: opacity 0.3s ease, filter 0.3s ease; }
+.brand-name { width: 140px; font-weight: 800; font-size: 13px; text-align: right; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+.brand-bars { flex-grow: 1; display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--line); padding-left: 16px; }
+.bar-wrap { display: flex; align-items: center; gap: 12px; height: 14px; }
+.bar { height: 100%; border-radius: 3px; min-width: 3px; transition: width 0.5s ease; }
+.bar.sm { background: var(--color-sm); opacity: 0.85; }
+.bar.wb { background: var(--color-wb); opacity: 0.85; }
+.bar-val { font-size: 11px; font-weight: 700; color: var(--muted); min-width: 65px; }
+
+/* Focus Mode */
+.brand-chart.has-focus .brand-row { opacity: 0.15; filter: grayscale(100%); }
+.brand-chart.has-focus .brand-row.focused { opacity: 1; filter: grayscale(0%); }
+
+</style>
+</head>
+<body>
+<main class="shell">
+    <nav class="tabs">
+        <div class="tab">Ценовое позиционирование</div>
+        <div class="tab active">
+            Анализ брендов
+            <span class="tab-badge bg-yellow">2</span>
+        </div>
+        <div class="tab">Характеристики</div>
+        <div class="tab">Бестселлеры</div>
+    </nav>
+    
+    <!-- Инсайты и управление фокусом -->
+    <div class="insights-container">
+        <div class="insight-row">
+            <div class="insight-dot bg-yellow"></div>
+            <div class="insight-text">
+                <strong>Глобальные A-бренды:</strong> Nike (выручка 457 млн руб. на WB, 0 на SM в топе) и ASICS (203 млн руб. на WB). Их отсутствие в топе SM является критической зоной потери лояльного трафика.
+                <button class="btn-show" data-brands="Nike,ASICS">показать</button>
+            </div>
+        </div>
+        <div class="insight-row">
+            <div class="insight-dot bg-yellow"></div>
+            <div class="insight-text">
+                <strong>Локальные и бюджетные лидеры:</strong> X-Plode (абсолютный лидер WB с 648 млн руб.), Shuzzi (241 млн руб.), Obba (209 млн руб.) и O`SHADE.
+                <button class="btn-show" data-brands="X-Plode,Shuzzi,Obba,O`SHADE">показать</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <div class="card-head">
+            <h3 class="card-title">Топ брендов (Выручка)</h3>
+            <div class="legend-mini">
+                <div class="legend-item"><div class="legend-color sm"></div> SM</div>
+                <div class="legend-item"><div class="legend-color wb"></div> WB</div>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            <div class="brand-chart" id="brand-chart-container">
+                
+                <div class="brand-row" data-brand="Puma">
+                    <div class="brand-name">Puma</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 100.0%;"></div>
+                            <span class="bar-val">SM: 1 622.6 млн</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 4.3%;"></div>
+                            <span class="bar-val">WB: 69.6 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="X-Plode">
+                    <div class="brand-name">X-Plode</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 40.0%;"></div>
+                            <span class="bar-val">WB: 648.9 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="Nike">
+                    <div class="brand-name">Nike</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 28.2%;"></div>
+                            <span class="bar-val">WB: 457.0 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="Shuzzi">
+                    <div class="brand-name">Shuzzi</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 14.9%;"></div>
+                            <span class="bar-val">WB: 241.6 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="Obba">
+                    <div class="brand-name">Obba</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 12.9%;"></div>
+                            <span class="bar-val">WB: 209.8 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="ASICS">
+                    <div class="brand-name">ASICS</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 12.6%;"></div>
+                            <span class="bar-val">WB: 203.7 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="O`SHADE">
+                    <div class="brand-name">O`SHADE</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 9.5%;"></div>
+                            <span class="bar-val">WB: 154.2 млн</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="brand-row" data-brand="KRAUS Collection">
+                    <div class="brand-name">KRAUS Collection</div>
+                    <div class="brand-bars">
+                        <div class="bar-wrap">
+                            <div class="bar sm" style="width: 0.0%;"></div>
+                            <span class="bar-val">SM: 0</span>
+                        </div>
+                        <div class="bar-wrap">
+                            <div class="bar wb" style="width: 7.4%;"></div>
+                            <span class="bar-val">WB: 119.5 млн</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</main>
+<script>
+    // --- Focus Logic (Инсайты брендов) ---
+    const showButtons = document.querySelectorAll('.btn-show');
+    const chartContainer = document.getElementById('brand-chart-container');
+    const brandRows = document.querySelectorAll('.brand-row');
+
+    showButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const isActive = btn.classList.contains('active');
+            
+            // Сбрасываем все активные состояния
+            showButtons.forEach(b => { 
+                b.classList.remove('active'); 
+                b.textContent = 'показать'; 
+            });
+            brandRows.forEach(r => r.classList.remove('focused'));
+            chartContainer.classList.remove('has-focus');
+            
+            // Если кнопка не была активна, включаем фокус
+            if (!isActive) {
+                btn.classList.add('active');
+                btn.textContent = 'сбросить';
+                chartContainer.classList.add('has-focus');
+                
+                const targetBrands = btn.dataset.brands.split(',');
+                brandRows.forEach(r => {
+                    if (targetBrands.includes(r.dataset.brand)) {
+                        r.classList.add('focused');
+                    }
+                });
+            }
+        });
+    });
+</script>
+</body>
+</html>

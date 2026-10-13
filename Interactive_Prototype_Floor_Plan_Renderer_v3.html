@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Floor Plan Renderer - React</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        .app {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .data-input-section {
+            background: white;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .data-input-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .data-input-header h3 {
+            font-size: 1.1rem;
+            color: #2c3e50;
+        }
+        
+        .toggle-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid #3498db;
+            border-radius: 4px;
+            background: white;
+            color: #3498db;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .toggle-btn:hover {
+            background: #3498db;
+            color: white;
+        }
+        
+        .data-input-content {
+            display: none;
+        }
+        
+        .data-input-content.expanded {
+            display: block;
+        }
+        
+        .textarea-container {
+            position: relative;
+            margin-bottom: 1rem;
+        }
+        
+        .data-textarea {
+            width: 100%;
+            height: 200px;
+            padding: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            resize: vertical;
+            background: #f8f9fa;
+        }
+        
+        .data-textarea:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+        
+        .data-actions {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .sample-data-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid #95a5a6;
+            border-radius: 4px;
+            background: white;
+            color: #95a5a6;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .sample-data-btn:hover {
+            background: #95a5a6;
+            color: white;
+        }
+        
+        .data-info {
+            font-size: 0.85rem;
+            color: #666;
+            margin-left: auto;
+        }
+        
+        .controls {
+            background: white;
+            padding: 1rem 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .control-group label {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .slider {
+            width: 120px;
+            height: 4px;
+            border-radius: 2px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #3498db;
+            cursor: pointer;
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            background: #3498db;
+            color: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        .btn:hover {
+            background: #2980b9;
+        }
+        
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: #95a5a6;
+        }
+        
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+        
+        .btn-success {
+            background: #27ae60;
+        }
+        
+        .btn-success:hover {
+            background: #229954;
+        }
+        
+        .checkbox {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+        
+        .visibility-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            margin-top: 0.5rem;
+            padding: 0.5rem 0;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .visibility-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .visibility-group label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            background: #f8f9fa;
+            position: relative;
+        }
+        
+        .canvas-wrapper {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            cursor: grab;
+        }
+        
+        canvas:active {
+            cursor: grabbing;
+        }
+        
+        .stats {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-family: monospace;
+        }
+        
+        .zoom-indicator {
+            font-weight: 600;
+            color: #3498db;
+            min-width: 50px;
+            text-align: center;
+        }
+        
+        .error-message {
+            background: #e74c3c;
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+        }
+        
+        .success-message {
+            background: #27ae60;
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 4px;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+        }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 400px;
+            color: #666;
+            font-size: 1.1rem;
+        }
+        
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        // Default sample data with mixed types and ANGLE column
+        const SAMPLE_DATA = `TYPE	NAME	X	Y	WIDTH	DEPTH	ANGLE	COLOR
+2	С	564,2210217	1884,535435	729,5	47	0	32896
+2	С	564,2210217	1931,535435	25	1200	0	32896
+2	С	564,2409646	3131,535435	99,84874219	40,5	0	32896
+2	С	589,2210217	2139,035435	367,5	20	0	32896
+2	С	589,2210217	2351,841248	192,5	20	0	32896
+2	С	589,2210217	2631,535435	192,5	20	0	32896
+2	С	589,2210217	2791,535435	200	12,5	0	32896
+2	С	589,2210217	2904,035435	610	12,5	0	32896
+2	С	664,0897068	3131,535435	3045,131315	40,5	0	32896
+2	С	781,7210217	2159,035435	20	492,5	0	32896
+2	С	789,2210217	2651,535435	12,5	252,5	0	32896
+2	С	904,1961284	2916,535435	12,5	215	0	32896
+2	С	936,7210217	1931,535435	20	207,5	0	32896
+2	С	956,7210217	2051,535435	132,5	6,3	0	32896
+2	С	1189,221022	2051,535435	10	6,3	0	32896
+2	С	1199,221022	1931,535435	20	100	0	32896
+2	С	1199,221022	2031,535435	6,3	26,3	0	32896
+2	С	1199,221022	2201,535435	330	20	0	32896
+2	С	1199,221022	2221,535435	20	910	0	32896
+2	С	1293,721022	1884,535435	10,5	18	0	32896
+2	С	1464,221022	1884,535435	10,5	18	0	32896
+2	С	1474,721022	1884,535435	149	47	0	32896
+2	С	1509,221022	2741,535435	20	20	0	32896
+2	С	1529,221022	1931,535435	20	290	0	32896
+2	С	1529,221022	2371,535435	20	220	0	32896
+2	С	1529,221022	3031,535435	20	100	0	32896
+2	С	1623,721022	1884,535435	10,5	18	0	32896
+2	С	1794,221022	1884,535435	10,5	18	0	32896
+2	С	1804,721022	1884,535435	119	47	0	32896
+2	С	1923,721022	1911,535435	0,5	20	0	32896
+2	С	2134,390406	1884,535435	28,79117461	46,9949111	0	32896
+2	С	2139,221022	1931,535435	20	100	0	32896
+2	С	2139,221022	2441,535435	20	180	0	32896
+2	С	2139,221022	3031,535435	20	100	0	32896
+2	С	2374,181581	1884,535435	119,5394409	47	0	32896
+2	С	2493,721022	1884,535435	10,5	18	0	32896
+2	С	2664,221022	1884,535435	10,5	18	0	32896
+2	С	2674,721022	1884,535435	149	47	0	32896
+2	С	2729,221022	2741,535435	20	20	0	32896
+2	С	2749,221022	1931,535435	20	100	0	32896
+2	С	2749,221022	2371,535435	20	220	0	32896
+2	С	2749,221022	3031,535435	20	100	0	32896
+2	С	2823,721022	1884,535435	10,5	18	0	32896
+2	С	2994,221022	1884,535435	10,5	18	0	32896
+2	С	3004,721022	1884,535435	704,5	47	0	32896
+2	С	3079,221022	1931,535435	20	100	0	32896
+2	С	3079,221022	2471,535435	20	120	0	32896
+2	С	3079,221022	3031,535435	20	100	0	32896
+2	С	3709,221022	1881,035435	45,5	1291	0	32896
+2	П	781,7210217	2251,841248	20	100	0	16777215
+2	П	781,7210217	2443,544688	20	80	0	16777215
+2	П	789,2210217	2661,535435	12,5	80	0	16777215
+2	П	789,2210217	2834,035435	12,5	60	0	16777215
+2	П	814,1961284	2904,035435	80	12,5	0	16777215
+2	П	826,7210217	2139,035435	100	20	0	16777215
+2	П	968,5660864	2904,035435	80	12,5	0	16777215
+2	П	1304,221022	1884,535435	60	18	0	16777215
+2	П	1335,221022	2201,535435	40	20	0	16777215
+2	П	1364,221022	1884,535435	100	18	0	16777215
+2	П	1375,221022	2201,535435	100	20	0	16777215
+2	П	1634,221022	1884,535435	60	18	0	16777215
+2	П	1694,221022	1884,535435	100	18	0	16777215
+2	П	2504,221022	1884,535435	60	18	0	16777215
+2	П	2564,221022	1884,535435	100	18	0	16777215
+2	П	2749,221022	2031,535435	12,5	129,9896775	0	16777215
+2	П	2834,221022	1884,535435	60	18	0	16777215
+2	П	2894,221022	1884,535435	100	18	0	16777215
+2	П	3380,186148	2031,535435	12,5	129,9896775	0	16777215
+2	О	663,6907159	3151,535435	211	17	0	16777088
+2	О	963,7015408	3151,535435	211	17	0	16777088
+2	О	963,7210247	1884,535435	211	27	0	16777088
+2	О	1263,721022	3151,535435	211	17	0	16777088
+2	О	1563,721022	3151,535435	211	17	0	16777088
+2	О	1863,721022	3151,535435	211	17	0	16777088
+2	О	1923,721022	1884,535435	211	27	0	16777088
+2	О	2163,181581	1884,535435	211	27	0	16777088
+2	О	2223,721022	3151,535435	211	17	0	16777088
+2	О	2523,721022	3151,535435	211	17	0	16777088
+2	О	2749,221022	2161,525113	12,5	79,7	0	16777088
+2	О	2761,721022	2228,725113	618,5	12,5	0	16777088
+2	О	2823,721022	3151,535435	211	17	0	16777088
+2	О	3123,690716	3151,535435	211	17	0	16777088
+2	О	3124,181581	1884,535435	211	27	0	16777088
+2	О	3380,186148	1931,535435	12,5	309,7	0	16777088
+2	О	3424,690716	1884,535435	211	27	0	16777088
+2	О	3424,690716	3151,535435	211	17	0	16777088
+2	КОЛОННА	1519,221022	2381,535435	10	10	0	4227200
+2	КОЛОННА	1549,221022	2381,535435	10	10	0	4227200
+2	КОЛОННА	2739,221022	2381,535435	10	10	0	4227200
+2	КОЛОННА	2769,221022	2381,535435	10	10	0	4227200
+2	Д	729,2210217	2889,660435	60	4,375	0	16512
+2	Д	798,6274296	2278,036977	73,80427029	73,80427029	0	16512
+2	Д	798,6274296	2463,882553	59,66213466	59,66213466	0	16512
+2	Д	798,6274296	2681,873301	59,66213466	59,66213466	0	16512
+2	Д	826,7210217	2155,246574	88,79004038	53,78886114	0	16512
+2	Д	889,8211284	2916,535435	4,375	80	0	16512
+2	Д	1044,191086	2824,035435	4,375	80	0	16512
+2	Д	1304,221022	1824,535435	4,4	60	0	16512
+2	Д	1335,221022	2161,535435	4,4	40	0	16512
+2	Д	1459,821022	1784,535435	4,4	100	0	16512
+2	Д	1470,821022	2101,535435	4,4	100	0	16512
+2	Д	1634,221022	1824,535435	4,4	60	0	16512
+2	Д	1789,821022	1784,535435	4,4	100	0	16512
+2	Д	2504,221022	1824,535435	4,4	60	0	16512
+2	Д	2659,821022	1784,535435	4,4	100	0	16512
+2	Д	2735,615194	1952,095438	5	80	0	16512
+2	Д	2741,721022	1956,535435	5	80	0	16512
+2	Д	2834,221022	1824,535435	4,4	60	0	16512
+2	Д	2989,821022	1784,535435	4,4	100	0	16512
+2	Д	3366,58032	1952,095438	5	80	0	16512
+2	Д	3372,686148	1956,535435	5	80	0	16512
+1	ХО 	2673,22	3033,53	55,5	43	0	16744448
+1	Хлебопечь 	1917	2048,5	93	116,5	180	4227327
+1	Табачный 	3428,94	2443,83	110	20	180	12615935
+1	Стрелка	1387,55	1800,29	6,67	67,25	0	255
+1	Стрелка	1404,52	2461,32	6,67	67,25	0	255
+1	Стрелка	1404,52	2864,86	6,67	67,25	0	255
+1	Стрелка	1678,95	2679,69	6,67	67,25	0	255
+1	Стрелка	1686,68	2262,87	6,67	67,25	0	255
+1	Стрелка	1695,36	2932,61	6,67	67,25	0	255
+1	Стрелка	1757,83	2414,46	6,67	67,25	0	255
+1	Стрелка	1817,85	2103,9	6,67	67,25	270	255
+1	Стрелка	2082,2	2675,29	6,67	67,25	0	255
+1	Стрелка	2236,93	2103,9	6,67	67,25	270	255
+1	Стрелка	2494,43	2673,13	6,67	67,25	0	255
+1	Стрелка	2545,7	2418,84	6,67	67,25	0	255
+1	Стрелка	2635,78	2941,37	6,67	67,25	0	255
+1	Стрелка	2644,44	2099,86	6,67	67,25	270	255
+1	Стрелка	2931,65	2679,69	6,67	67,25	0	255
+1	Стрелка	2984,22	2380,3	6,67	67,25	0	255
+1	Стрелка	3218,74	2944,65	6,67	67,25	0	255
+1	Стеллаж 	3347,97	2419,54	65	60	180	12615935
+1	Сетка 	3604,01	3082,49	37	22	0	12615935
+1	ПЧ	1544,22	2606,53	15	15	180	16711935
+1	ПЧ	2731,17	2727,19	15	15	0	16711935
+1	Прикассовый 	3422	2581	68	49	180	12615935
+1	Прикассовый 	3366	2747	68	49	0	12615935
+1	Прикассовый 	3228,83	2799	63	53	270	12615935
+1	Прикассовый 	3221,19	2422,3	63	53	270	12615935
+1	Прикассовый 	3205,5	2293	103	53	180	12615935
+1	Покупательские 	3161,72	2165,36	50	396,5	90	12615935
+1	подставки 	3074,54	1931,53	120	50	90	12615935
+1	Подкассовые 	3403	2308	31,8	39,1	0	12615935
+1	оборудование 	1965	1225	65	65	0	0
+1	оборудование 	1965	1390	65	65	0	0
+1	оборудование 	1965	1555	65	65	0	0
+1	оборудование 	1965	1720	65	65	0	0
+1	оборудование 	2045	1540	65	65	0	0
+1	оборудование 	2170	1335	65	65	0	0
+1	оборудование 	2200	1515	65	65	0	0
+1	оборудование 	2270	1252,5	65	65	0	0
+1	оборудование 	2292,25	1515	65	65	0	0
+1	оборудование 	2305,51	3251,54	65	65	0	0
+1	оборудование 	2370	1252,5	65	65	0	0
+1	оборудование 	2374,33	1515	65	65	0	0
+1	оборудование 	2389,22	1619,54	65	65	0	0
+1	оборудование 	2055	1675	65	65	0	12354970
+1	касса 	3276	2736	90	60	0	16744576
+1	касса 	3366	2592	90	60	180	16744576
+1	касса 	3414	2736	90	60	0	16744576
+1	касса 	3504	2592	90	60	180	16744576
+1	Касса 	3509,22	2304,9	115	240	90	16744576
+1	касса 	3431,22	2934,93	278	70	0	16744576
+1	Весы	3669,22	2632,47	50	40	270	128
+1	Бокс 	3312	2760	29,2	19,6	0	12615935
+1	Бокс 	3336	2575,6	29,2	19,6	180	12615935
+1	Бокс 	3420	2760	29,2	19,6	0	12615935
+1	Бокс 	3444	2575,6	29,2	19,6	180	12615935
+0	Шкаф 	3551,22	3074,53	54,5	30,4	0	12615935
+0	ХО 	2349,67	2169,18	125	100	0	5804335
+0	ХО 	2474,67	2369,18	125	100	180	5804335
+0	ХО 	3349,22	3061,54	70	70	0	12615680
+0	Х1	1622,22	1933,03	125	73	90	4227327
+0	Х1	1622,22	2058,03	125	73	90	4227327
+0	табачный 	3654,22	3104,93	100	55	270	12615935
+0	стол 	3235,18	2020,48	110	50	180	12615935
+0	стол 	3542,68	2020,48	110	50	180	12615935
+0	стол 	3659,22	2631,56	110	50	270	12615935
+0	стол 	3683,51	2020,48	110	50	180	12615935
+0	Стойка 	3668	2736	60	40	270	255
+0	Стойка 	3236	2592	60	40	270	255
+0	Стойка 	2693,18	2011,55	60	40	270	255
+0	Стойка 	1609,22	2223,03	60	40	180	255
+0	стойка 	2829,22	1931,69	80	60	90	255
+0	стеллаж 	1983,72	1971,54	60	40	180	33023
+0	среднетемпературный 	1637,72	2440,69	250	95	0	255
+0	Пристенный 	1323,22	2772,5	125	94	90	11767373
+0	Пристенный 	1323,22	2897,5	125	94	90	11767373
+0	Пристенный 	1560,13	3028,2	125	94	0	11767373
+0	Пристенный 	1810,13	3028,2	125	94	0	11767373
+0	Пристенный 	2164,22	3027,53	125	94	0	11767373
+0	Пристенный 	2289,22	3027,53	125	94	0	11767373
+0	Пристенный 	2414,22	3027,53	125	94	0	11767373
+0	Пристенный 	1329,05	3027,53	125	94	0	11767373
+0	Пристенный 	1685,13	3028,2	125	94	0	11767373
+0	Пристенный 	1935,13	3028,2	125	94	0	11767373
+0	Пристенный 	2539,22	3027,53	125	94	0	11767373
+0	Пристенный 	2774,22	3031,54	125	100	0	12615680
+0	Постамат 	3657,95	2355,45	200	45,2	270	12615935
+0	Полки 	2357,32	2015,54	60	26	180	32896
+0	плакат 	3940,6	2115,7	60	15	0	8388863
+0	плакат 	3940,6	2018,21	60	15	0	8388863
+0	плакат 	3940,36	2092,47	60	15	0	8388863
+0	плакат 	2594,05	2057,11	100	10	90	8388863
+0	плакат 	4046,79	2019,17	60	15	0	8388863
+0	плакат 	4046,79	2044,71	60	15	0	8388863
+0	плакат 	4046,79	2068,56	60	15	0	8388863
+0	плакат 	3940,6	2040,71	60	15	0	8388863
+0	плакат 	4028,12	2111,99	155	25	0	8388863
+0	плакат 	3940,6	2068,56	60	15	0	8388863
+0	ПИКНИК 	2293,63	2552,63	60	70	270	16777088
+0	ПИКНИК 	2293,63	2612,94	60	70	270	16777088
+0	Паллет 	3628	2916	120	80	270	4227327
+0	Пакето-держатель	1655,33	2726,24	30	10	0	8388736
+0	Пакето-держатель	1795,47	3018,2	30	10	0	8388736
+0	низкотемпературный 	1322,22	2267,12	250	95	90	12615680
+0	низкотемпературный 	1322,22	2517,12	250	95	90	12615680
+0	низкотемпературный 	3096	2339	198,5	95	180	12615680
+0	Навеска 	2182,68	2814,24	50	12,5	90	12076931
+0	Навеска 	2319,22	2731,69	55	15	0	15917056
+0	Навеска 	2374,22	2886,69	55	15	180	15917056
+0	Навеска 	2185,18	2736,24	55	15	90	8421631
+0	Навеска 	1545,18	2888,24	55	15	180	15917056
+0	Навеска 	3012,22	2731,69	55	15	0	8421631
+0	Навеска 	3114,22	2481,54	55	15	90	8421631
+0	Навеска 	3114,22	2536,54	55	15	90	8421631
+0	Навеска 	1464,82	2465,43	55	15	0	8421631
+0	Навеска 	1519,82	2620,43	55	15	180	8421631
+0	Микроволновка	2411,32	2014,34	52	39,5	180	32896
+0	ЛУПА	1431,18	2609,33	20	30	270	8388863
+0	ЛУПА	1564,44	2621,58	20	30	180	8388863
+0	ЛУПА	1675,02	2998,15	20	30	0	8388863
+0	ЛУПА	2710,95	2712,15	20	30	0	8388863
+0	ЛУПА	2771,19	2458,63	20	30	0	8388863
+0	КСО 	2356,22	1970,44	55,7	35	180	16744576
+0	КС 	3668	2796	60	40	270	255
+0	Кофемашина	2448,12	1985,04	33	39,5	180	32896
+0	В9п 	1459,05	3027,53	65	68	0	16711935
+0	В9п 	2065,13	3028,26	65	68	0	16711935
+0	В9п 	1477,18	2873,24	100	68	270	16711935
+0	В9 	1637,72	2607,69	65	64	180	16744703
+0	В9 	1572,72	2479,69	65	64	0	16744703
+0	В9 	2624,22	2745,19	100	64	0	16744703
+0	В9	1762,72	2608,37	125	64	180	16744703
+0	В9	1795,18	2736,24	125	64	0	16744703
+0	В9	1887,72	2607,69	125	64	180	16744703
+0	В9	2045,18	2864,24	125	64	180	16744703
+0	В9	2363,63	2488,63	125	64	0	16744703
+0	В9	2916,61	2616,67	125	64	180	16744703
+0	В8	2499,22	2873,19	125	64	180	16744703
+0	В6п 	1267,22	2267,12	125	48	90	16744703
+0	В6п 	1267,22	2392,12	125	48	90	16744703
+0	В6п 	1267,22	2517,12	125	48	90	16744703
+0	В6п 	1267,22	2642,12	125	48	90	16744703
+0	В6п 	1637,72	2495,69	125	48	0	16744703
+0	В6п 	1762,72	2495,69	125	48	0	16744703
+0	В2п	1887,72	2475,69	125	68	0	16711935
+0	В2п	2012,72	2475,69	125	68	0	16711935
+0	В2п	2306,22	2871,69	125	68	270	16711935
+0	В2 	3074,91	2616,67	33,3	64	180	11010216
+0	В2 	1322,22	2233,82	33,3	64	90	11010216
+0	В2 	3041,61	2488,67	33,3	64	0	11010216
+0	В2	1545,18	2736,24	125	64	0	16744703
+0	В2	1670,18	2736,24	125	64	0	16744703
+0	В2	1920,18	2864,24	125	64	180	16744703
+0	В2	2012,72	2607,69	125	64	180	16744703
+0	В2	2137,72	2607,69	125	64	180	16744703
+0	В2	2170,18	2864,24	125	64	180	16744703
+0	В2	2613,63	2488,63	125	64	0	16744703
+0	В2	2613,63	2616,63	125	64	180	16744703
+0	В2	2738,63	2616,63	125	64	180	16744703
+0	В2	2749,22	2745,19	125	64	0	16744703
+0	В2	2791,61	2488,67	125	64	0	16744703
+0	В2	2874,22	2745,19	125	64	0	16744703
+0	В2	2916,61	2488,67	125	64	0	16744703
+0	В1п	3067,22	2746,69	125	68	90	16711935
+0	В15 	1795,44	2864,24	125	64	180	16744703
+0	В12 	2669,22	3027,53	65	68	0	16711935
+0	В1.	1670,18	2864,24	125	64	180	16744703
+0	В1.	1920,18	2736,24	125	64	0	16744703
+0	В1.	2045,18	2736,24	125	64	0	16744703
+0	В1.	2374,22	2745,19	125	64	0	16744703
+0	В1.	2488,63	2488,63	125	64	0	16744703
+0	В1.	2488,63	2616,63	125	64	180	16744703
+0	В1.	2499,22	2745,19	125	64	0	16744703
+0	В1.	2624,22	2873,19	125	64	180	16744703
+0	В1.	2749,22	2873,19	125	64	180	16744703
+0	В1.	2874,22	2873,19	125	64	180	16744703
+0	В1.	2904,22	3067,54	125	64	0	16744703
+0	В1.	2999,22	2873,19	125	64	180	16744703
+0	В1.	3041,61	2616,67	125	64	180	16744703
+0	В1.	3099,22	3067,54	125	64	0	16744703
+0	В1.	3224,22	3067,54	125	64	0	16744703
+0	В0	1464,82	2605,43	125	64	270	16744703
+0	боковина 	2346,17	2181,18	3,5	100	0	7782718
+0	боковина 	2346,17	2281,18	3,5	100	0	7782718
+0	боковина 	2474,67	2169,18	3,5	100	0	7782718
+0	боковина 	2474,67	2269,18	3,5	100	0	7782718
+0	Боковина 	1229,22	2772,5	5	94	270	16711680
+0	Боковина 	1229,22	3027,5	5	94	270	16711680
+0	Боковина 	1329,05	3121,53	5	94	180	16711680
+0	Боковина 	1459,05	3121,53	5	94	180	16711680
+0	Боковина 	1560,13	3122,2	5	94	180	16711680
+0	Боковина 	2065,13	3122,2	5	94	180	16711680
+0	Боковина 	2164,22	3121,53	5	94	180	16711680
+0	Боковина 	2669,22	3121,53	5	94	180	16711680
+0	Боковина 	2769,22	3031,54	5	103	0	16711680
+0	Боковина 	2899,22	3031,54	5	103	0	16711680
+0	алкогольный 	3431,22	3064,93	120	40	0	12615935
+0	MODULE 	2457,72	2015,54	163,5	84	180	16512
+0	BAKERY 	2134,39	1999,53	125	68	180	4099265
+0	BAKERY 	2294,22	1999,54	125	68	180	4099265
+0	08 	1883,37	2330,18	125	87,8	270	32768
+0	08 	1971,17	2181,18	125	87,8	0	32768
+0	08 	2096,17	2181,18	125	87,8	0	32768
+0	08 	2096,17	2356,78	125	87,8	180	32768
+0	08 	2221,17	2181,18	125	87,8	0	32768
+0	08 	2221,17	2356,78	125	87,8	180	32768
+0	08 	2346,17	2356,78	125	87,8	180	32768
+0	08 	2565,97	2193,18	125	87,8	90	32768
+`;
+
+        // Apply rotation logic to object coordinates and dimensions
+        function applyRotation(obj) {
+            const { x: originalX, y: originalY, width: originalWidth, depth: originalDepth, angle } = obj;
+            
+            // Only handle specific angles: 0, 90, 180, 270
+            if (![0, 90, 180, 270].includes(angle)) {
+                // For unsupported angles, return original object
+                return {
+                    ...obj,
+                    x: originalX,
+                    y: originalY,
+                    width: originalWidth,
+                    depth: originalDepth
+                };
+            }
+            
+            let newX, newY, newWidth, newDepth;
+            
+            switch (angle) {
+                case 0:
+                    // No rotation
+                    newX = originalX;
+                    newY = originalY;
+                    newWidth = originalWidth;
+                    newDepth = originalDepth;
+                    break;
+                    
+                case 90:
+                    // 90 degree rotation
+                    newX = originalX - originalDepth;
+                    newY = originalY;
+                    newWidth = originalDepth;
+                    newDepth = originalWidth;
+                    break;
+                    
+                case 180:
+                    // 180 degree rotation
+                    newX = originalX - originalWidth;
+                    newY = originalY - originalDepth;
+                    newWidth = originalWidth;
+                    newDepth = originalDepth;
+                    break;
+                    
+                case 270:
+                    // 270 degree rotation
+                    newX = originalX;
+                    newY = originalY - originalWidth;
+                    newWidth = originalDepth;
+                    newDepth = originalWidth;
+                    break;
+                    
+                default:
+                    // Fallback (should not reach here)
+                    newX = originalX;
+                    newY = originalY;
+                    newWidth = originalWidth;
+                    newDepth = originalDepth;
+            }
+            
+            return {
+                ...obj,
+                x: newX,
+                y: newY,
+                width: newWidth,
+                depth: newDepth
+            };
+        }
+
+        // Parse floor plan data with ANGLE support
+        function parseFloorPlanData(data) {
+            const lines = data.trim().split('\n');
+            const objects = [];
+            
+            if (lines.length < 2) {
+                throw new Error('Invalid data format: At least header and one data row required');
+            }
+            
+            // Validate header
+            const header = lines[0].toLowerCase();
+            const requiredColumns = ['type', 'name', 'x', 'y', 'width', 'depth', 'angle'];
+            const hasRequiredColumns = requiredColumns.every(col => header.includes(col));
+            
+            if (!hasRequiredColumns) {
+                throw new Error('Invalid header: Must contain TYPE, NAME, X, Y, WIDTH, DEPTH, ANGLE, COLOR columns');
+            }
+            
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue; // Skip empty lines
+                
+                const parts = line.split('\t');
+                if (parts.length < 7) {
+                    console.warn(`Skipping line ${i + 1}: insufficient columns (expected 8, got ${parts.length})`);
+                    continue;
+                }
+                
+                try {
+                    // Clean and parse numeric values
+                    const parseNum = (str) => {
+                        if (!str) return 0;
+                        // Remove masked terms and clean the string
+                        const cleaned = str.replace(/\[jg:[^\]]+\]/g, '').replace(/,/g, '.');
+                        const num = parseFloat(cleaned);
+                        return isNaN(num) ? 0 : num;
+                    };
+
+                    const parseAngle = (str) => {
+                        if (!str) return 0;
+                        const angle = parseInt(str);
+                        return isNaN(angle) ? 0 : angle;
+                    };
+
+                    const obj = {
+                        type: parseInt(parts[0]) || 0,
+                        name: parts[1] || `object_${i}`,
+                        x: parseNum(parts[2]),
+                        y: parseNum(parts[3]),
+                        width: Math.max(0.1, parseNum(parts[4]) || 10),
+                        depth: Math.max(0.1, parseNum(parts[5]) || 10),
+                        angle: parseAngle(parts[6]),
+                        color: parseInt(parts[7]) || 0
+                    };
+                    
+                    // Apply rotation transformation
+                    const rotatedObj = applyRotation(obj);
+                    objects.push(rotatedObj);
+                } catch (error) {
+                    console.warn(`Error parsing line ${i + 1}:`, error.message);
+                }
+            }
+            
+            if (objects.length === 0) {
+                throw new Error('No valid objects found in the data');
+            }
+            
+            return objects;
+        }
+
+        // Get color for object type
+        function getObjectColor(type, name, colorValue) {
+            // Color scheme based on type
+            switch (type) {
+                case 0: // Оборудование
+                    return '#FF6B35'; // Orange
+                case 1: // Прочее
+                    return '#9B59B6'; // Purple
+                case 2: // Конструкции
+                    const nameType = name.toLowerCase();
+                    if (nameType.includes('д')) return '#4169E1';
+                    if (nameType.includes('колонна')) return '#808080';
+                    if (nameType.includes('о')) return '#87CEEB';
+                    if (nameType.includes('п')) return '#32CD32';
+                    if (nameType.includes('с')) return '#8B4513';
+                    return '#8B4513'; // Default for type 2
+                default:
+                    // Fallback color based on color value
+                    return `hsl(${(colorValue * 137.5) % 360}, 70%, 50%)`;
+            }
+        }
+
+        // Calculate bounds for fitting to screen
+        function calculateBounds(objects) {
+            if (objects.length === 0) return { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
+            
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            
+            objects.forEach(obj => {
+                minX = Math.min(minX, obj.x);
+                minY = Math.min(minY, obj.y);
+                maxX = Math.max(maxX, obj.x + obj.width);
+                maxY = Math.max(maxY, obj.y + obj.depth);
+            });
+            
+            return { minX, minY, maxX, maxY };
+        }
+
+        // Data Input Component
+        function DataInput({ onDataChange, currentData }) {
+            const [isExpanded, setIsExpanded] = useState(false);
+            const [inputData, setInputData] = useState(currentData);
+            const [error, setError] = useState('');
+            const [success, setSuccess] = useState('');
+
+            const handleApplyData = () => {
+                setError('');
+                setSuccess('');
+                
+                try {
+                    const objects = parseFloorPlanData(inputData);
+                    onDataChange(inputData, objects);
+                    setSuccess(`Successfully loaded ${objects.length} objects`);
+                    setTimeout(() => setSuccess(''), 3000);
+                } catch (err) {
+                    setError(err.message);
+                }
+            };
+
+            const handleLoadSample = () => {
+                setInputData(SAMPLE_DATA);
+                setError('');
+                setSuccess('Sample data loaded. Click "Apply Data" to render.');
+            };
+
+            const handleClear = () => {
+                setInputData('');
+                setError('');
+                setSuccess('');
+            };
+
+            return (
+                <div className="data-input-section">
+                    <div className="data-input-header">
+                        <h3>Floor Plan Data</h3>
+                        <button 
+                            className="toggle-btn"
+                            onClick={() => setIsExpanded(!isExpanded)}
+                        >
+                            {isExpanded ? 'Hide Data Input' : 'Show Data Input'}
+                        </button>
+                    </div>
+                    
+                    <div className={`data-input-content ${isExpanded ? 'expanded' : ''}`}>
+                        <div className="textarea-container">
+                            <textarea
+                                className="data-textarea"
+                                value={inputData}
+                                onChange={(e) => setInputData(e.target.value)}
+                                placeholder="Paste your floor plan data here in TSV format:
+TYPE	NAME	X	Y	WIDTH	DEPTH	ANGLE	COLOR
+0	equipment_1	100.5	200.3	50	30	0	16512
+1	furniture_1	50.0	150.0	80	60	90	32768
+2	wall	200.0	100.0	200	10	0	32896
+..."
+                            />
+                        </div>
+                        
+                        {error && <div className="error-message">{error}</div>}
+                        {success && <div className="success-message">{success}</div>}
+                        
+                        <div className="data-actions">
+                            <button 
+                                className="btn btn-success"
+                                onClick={handleApplyData}
+                                disabled={!inputData.trim()}
+                            >
+                                Apply Data
+                            </button>
+                            <button 
+                                className="sample-data-btn"
+                                onClick={handleLoadSample}
+                            >
+                                Load Sample Data
+                            </button>
+                            <button 
+                                className="sample-data-btn"
+                                onClick={handleClear}
+                            >
+                                Clear
+                            </button>
+                            <div className="data-info">
+                                Format: TSV (Tab-separated values) with columns: TYPE, NAME, X, Y, WIDTH, DEPTH, ANGLE, COLOR
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Main FloorPlan component
+        function FloorPlan() {
+            const canvasRef = useRef(null);
+            const [objects, setObjects] = useState([]);
+            const [rawData, setRawData] = useState(SAMPLE_DATA);
+            const [zoom, setZoom] = useState(0.2);
+            const [pan, setPan] = useState({ x: 0, y: 0 });
+            const [showLabels, setShowLabels] = useState(true);
+            const [showEquipment, setShowEquipment] = useState(true); // TYPE=0
+            const [showOther, setShowOther] = useState(true); // TYPE=1
+            const [showStructures, setShowStructures] = useState(true); // TYPE=2
+            const [isDragging, setIsDragging] = useState(false);
+            const [lastMouse, setLastMouse] = useState({ x: 0, y: 0 });
+            const [bounds, setBounds] = useState({ minX: 0, minY: 0, maxX: 1000, maxY: 1000 });
+
+            // Initialize with sample data
+            useEffect(() => {
+                try {
+                    const parsedObjects = parseFloorPlanData(SAMPLE_DATA);
+                    setObjects(parsedObjects);
+                    updateBoundsAndCenter(parsedObjects);
+                } catch (error) {
+                    console.error('Error loading initial data:', error);
+                }
+            }, []);
+
+            // Update bounds and center view
+            const updateBoundsAndCenter = (newObjects) => {
+                const objectBounds = calculateBounds(newObjects);
+                setBounds(objectBounds);
+                
+                // Center the view
+                const centerX = (objectBounds.maxX + objectBounds.minX) / 2;
+                const centerY = (objectBounds.maxY + objectBounds.minY) / 2;
+                setPan({ x: -centerX * zoom + 500, y: -centerY * zoom + 400 });
+            };
+
+            // Handle data change from input component
+            const handleDataChange = (newRawData, newObjects) => {
+                setRawData(newRawData);
+                setObjects(newObjects);
+                updateBoundsAndCenter(newObjects);
+            };
+
+            // Filter objects based on visibility settings
+            const getVisibleObjects = () => {
+                return objects.filter(obj => {
+                    switch (obj.type) {
+                        case 0: return showEquipment;
+                        case 1: return showOther;
+                        case 2: return showStructures;
+                        default: return true;
+                    }
+                });
+            };
+
+            // Draw function
+            const draw = useCallback(() => {
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+                
+                const ctx = canvas.getContext('2d');
+                const { width, height } = canvas;
+                
+                // Clear canvas
+                ctx.clearRect(0, 0, width, height);
+                
+                const visibleObjects = getVisibleObjects();
+                if (visibleObjects.length === 0 && objects.length > 0) {
+                    // Show message when all objects are hidden
+                    ctx.fillStyle = '#666';
+                    ctx.font = '16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('All object types are hidden', width / 2, height / 2);
+                    return;
+                }
+                
+                if (objects.length === 0) return;
+                
+                // Save context
+                ctx.save();
+                
+                // Apply transformations
+                ctx.translate(pan.x, pan.y);
+                ctx.scale(zoom, zoom);
+                
+                // Draw grid
+                ctx.strokeStyle = '#f0f0f0';
+                ctx.lineWidth = 1 / zoom;
+                const gridSize = 100;
+                const startX = Math.floor((bounds.minX - 500) / gridSize) * gridSize;
+                const endX = Math.ceil((bounds.maxX + 500) / gridSize) * gridSize;
+                const startY = Math.floor((bounds.minY - 500) / gridSize) * gridSize;
+                const endY = Math.ceil((bounds.maxY + 500) / gridSize) * gridSize;
+                
+                for (let x = startX; x <= endX; x += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, startY);
+                    ctx.lineTo(x, endY);
+                    ctx.stroke();
+                }
+                
+                for (let y = startY; y <= endY; y += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(startX, y);
+                    ctx.lineTo(endX, y);
+                    ctx.stroke();
+                }
+                
+                // Draw visible objects
+                visibleObjects.forEach(obj => {
+                    const color = getObjectColor(obj.type, obj.name, obj.color);
+                    
+                    // Draw rectangle
+                    ctx.fillStyle = color;
+                    ctx.strokeStyle = '#333';
+                    ctx.lineWidth = 1 / zoom;
+                    
+                    ctx.fillRect(obj.x, obj.y, obj.width, obj.depth);
+                    ctx.strokeRect(obj.x, obj.y, obj.width, obj.depth);
+                    
+                    // Draw label if enabled and zoom is sufficient
+                    if (showLabels && zoom > 0.1) {
+                        ctx.fillStyle = '#000';
+                        ctx.font = `${12 / zoom}px Arial`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        
+                        const centerX = obj.x + obj.width / 2;
+                        const centerY = obj.y + obj.depth / 2;
+                        
+                        // Draw background for text
+                        const textMetrics = ctx.measureText(obj.name);
+                        const textWidth = textMetrics.width;
+                        const textHeight = 12 / zoom;
+                        
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                        ctx.fillRect(
+                            centerX - textWidth / 2 - 2 / zoom,
+                            centerY - textHeight / 2,
+                            textWidth + 4 / zoom,
+                            textHeight
+                        );
+                        
+                        ctx.fillStyle = '#000';
+                        ctx.fillText(obj.name, centerX, centerY);
+                    }
+                });
+                
+                ctx.restore();
+            }, [objects, zoom, pan, showLabels, bounds, showEquipment, showOther, showStructures]);
+
+            // Redraw when dependencies change
+            useEffect(() => {
+                draw();
+            }, [draw]);
+
+            // Mouse event handlers
+            const handleMouseDown = useCallback((e) => {
+                setIsDragging(true);
+                const rect = canvasRef.current.getBoundingClientRect();
+                setLastMouse({
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                });
+            }, []);
+
+            const handleMouseMove = useCallback((e) => {
+                if (!isDragging) return;
+                
+                const rect = canvasRef.current.getBoundingClientRect();
+                const currentMouse = {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+                
+                const deltaX = currentMouse.x - lastMouse.x;
+                const deltaY = currentMouse.y - lastMouse.y;
+                
+                setPan(prev => ({
+                    x: prev.x + deltaX,
+                    y: prev.y + deltaY
+                }));
+                
+                setLastMouse(currentMouse);
+            }, [isDragging, lastMouse]);
+
+            const handleMouseUp = useCallback(() => {
+                setIsDragging(false);
+            }, []);
+
+            const handleWheel = useCallback((e) => {
+                e.preventDefault();
+                const rect = canvasRef.current.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                
+                const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+                const newZoom = Math.max(0.05, Math.min(5, zoom * zoomFactor));
+                
+                // Zoom towards mouse position
+                const zoomRatio = newZoom / zoom;
+                setPan(prev => ({
+                    x: mouseX - (mouseX - prev.x) * zoomRatio,
+                    y: mouseY - (mouseY - prev.y) * zoomRatio
+                }));
+                
+                setZoom(newZoom);
+            }, [zoom]);
+
+            // Control functions
+            const resetView = () => {
+                setZoom(0.2);
+                updateBoundsAndCenter(objects);
+            };
+
+            const fitToScreen = () => {
+                const canvas = canvasRef.current;
+                if (!canvas || objects.length === 0) return;
+                
+                const padding = 50;
+                const availableWidth = canvas.width - padding * 2;
+                const availableHeight = canvas.height - padding * 2;
+                
+                const objectWidth = bounds.maxX - bounds.minX;
+                const objectHeight = bounds.maxY - bounds.minY;
+                
+                const scaleX = availableWidth / objectWidth;
+                const scaleY = availableHeight / objectHeight;
+                const newZoom = Math.min(scaleX, scaleY, 2);
+                
+                setZoom(newZoom);
+                
+                const centerX = (bounds.maxX + bounds.minX) / 2;
+                const centerY = (bounds.maxY + bounds.minY) / 2;
+                setPan({
+                    x: canvas.width / 2 - centerX * newZoom,
+                    y: canvas.height / 2 - centerY * newZoom
+                });
+            };
+
+            const handleZoomChange = (e) => {
+                const newZoom = parseFloat(e.target.value);
+                setZoom(newZoom);
+            };
+
+            // Count objects by type
+            const getObjectCounts = () => {
+                const counts = { 0: 0, 1: 0, 2: 0 };
+                objects.forEach(obj => {
+                    counts[obj.type] = (counts[obj.type] || 0) + 1;
+                });
+                return counts;
+            };
+
+            const objectCounts = getObjectCounts();
+
+                        return (
+                <div className="app">
+                    <div className="header">
+                        <h1>Floor Plan Renderer</h1>
+                    </div>
+                    
+                    <DataInput 
+                        onDataChange={handleDataChange}
+                        currentData={rawData}
+                    />
+                    
+                    <div className="controls">
+                        <div className="control-group">
+                            <label>Zoom:</label>
+                            <input
+                                type="range"
+                                min="0.05"
+                                max="3"
+                                step="0.05"
+                                value={zoom}
+                                onChange={handleZoomChange}
+                                className="slider"
+                            />
+                            <span className="zoom-indicator">{Math.round(zoom * 100)}%</span>
+                        </div>
+                        
+                        <button onClick={resetView} className="btn">Reset View</button>
+                        <button onClick={fitToScreen} className="btn btn-secondary">Fit to Screen</button>
+                        
+                        <div className="control-group">
+                            <input
+                                type="checkbox"
+                                id="showLabels"
+                                checked={showLabels}
+                                onChange={(e) => setShowLabels(e.target.checked)}
+                                className="checkbox"
+                            />
+                            <label htmlFor="showLabels">Show Labels</label>
+                        </div>
+                        
+                        <div className="visibility-controls">
+                            <div className="visibility-group">
+                                <input
+                                    type="checkbox"
+                                    id="showEquipment"
+                                    checked={showEquipment}
+                                    onChange={(e) => setShowEquipment(e.target.checked)}
+                                    className="checkbox"
+                                />
+                                <label htmlFor="showEquipment">
+                                    Оборудование ({objectCounts[0]})
+                                </label>
+                            </div>
+                            
+                            <div className="visibility-group">
+                                <input
+                                    type="checkbox"
+                                    id="showOther"
+                                    checked={showOther}
+                                    onChange={(e) => setShowOther(e.target.checked)}
+                                    className="checkbox"
+                                />
+                                <label htmlFor="showOther">
+                                    Прочее ({objectCounts[1]})
+                                </label>
+                            </div>
+                            
+                            <div className="visibility-group">
+                                <input
+                                    type="checkbox"
+                                    id="showStructures"
+                                    checked={showStructures}
+                                    onChange={(e) => setShowStructures(e.target.checked)}
+                                    className="checkbox"
+                                />
+                                <label htmlFor="showStructures">
+                                    Конструкции ({objectCounts[2]})
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="canvas-container">
+                        {objects.length === 0 ? (
+                            <div className="empty-state">
+                                <div className="empty-state-icon">📐</div>
+                                <div>No floor plan data loaded</div>
+                                <div style={{fontSize: '0.9rem', marginTop: '0.5rem', opacity: 0.7}}>
+                                    Use the "Show Data Input" button above to load your data
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="canvas-wrapper">
+                                    <canvas
+                                        ref={canvasRef}
+                                        width={1000}
+                                        height={800}
+                                        onMouseDown={handleMouseDown}
+                                        onMouseMove={handleMouseMove}
+                                        onMouseUp={handleMouseUp}
+                                        onMouseLeave={handleMouseUp}
+                                        onWheel={handleWheel}
+                                    />
+                                </div>
+                                
+                                <div className="stats">
+                                    Objects: {getVisibleObjects().length}/{objects.length} | 
+                                    Zoom: {Math.round(zoom * 100)}% | 
+                                    Pan: ({Math.round(pan.x)}, {Math.round(pan.y)})
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        ReactDOM.render(<FloorPlan />, document.getElementById('root'));
+    </script>
+</body>
+</html>
+
+

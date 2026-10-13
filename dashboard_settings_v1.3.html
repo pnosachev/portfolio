@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Фильтры Дашборда v1.1 + Детальные изменения + Все атрибуты</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            var-bg-canvas: #f1f5f9;
+            --bg-canvas: #f1f5f9;
+            --bg-panel: #ffffff;
+            --text-main: #0f1e36;
+            --text-muted: #5f738c;
+            --text-light: #94a3b8;
+            
+            --color-primary: #005bff;
+            --color-primary-hover: #0040a8;
+            --color-primary-soft: #eaf1ff;
+            
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            
+            --border-color: #e2e8f0;
+            --border-radius-sm: 6px;
+            --border-radius-md: 10px;
+            --border-radius-lg: 12px;
+            
+            --shadow-sm: 0 1px 3px rgba(15, 30, 54, 0.05);
+            --shadow-md: 0 4px 14px rgba(15, 30, 54, 0.08);
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            
+            --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: var(--font-family); 
+            background-color: var(--bg-canvas); 
+            display: flex; 
+            height: 100vh;
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- САЙДБАР --- */
+        .sidebar { 
+            width: 360px; 
+            background-color: var(--bg-panel); 
+            border-right: 1px solid var(--border-color); 
+            display: flex; 
+            flex-direction: column; 
+            height: 100%; 
+            box-shadow: var(--shadow-md); 
+            z-index: 100;
+        }
+
+        .sidebar-header { 
+            padding: 18px 24px; 
+            border-bottom: 1px solid var(--border-color); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            background: var(--bg-panel);
+        }
+        
+        .sidebar-header h2 { margin: 0; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px;}
+        .header-actions { display: flex; align-items: center; gap: 8px; }
+
+        .btn-icon { background: none; border: none; color: var(--color-primary); cursor: pointer; padding: 6px; border-radius: 4px; transition: var(--transition); display: inline-flex; align-items: center; justify-content: center; }
+        .btn-icon:hover { background: var(--color-primary-soft); }
+
+        .btn-reset { background: none; border: none; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: var(--transition); }
+        .btn-reset:hover { color: var(--text-main); background: #f1f5f9; }
+
+        /* Плашка несохраненных изменений */
+        .unsaved-container {
+            padding: 12px 24px 0 24px;
+            background: var(--bg-panel);
+            display: none;
+        }
+        .unsaved-badge {
+            background-color: #4da6c4;
+            color: #1a1a1a;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 6px 10px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: var(--transition);
+            box-sizing: border-box;
+        }
+        .unsaved-badge:hover {
+            background-color: #3b8a9e;
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .sidebar-body { flex: 1; overflow-y: auto; padding: 12px 0 100px 0; }
+        .sidebar-body::-webkit-scrollbar, .custom-select-options::-webkit-scrollbar, .modal-body::-webkit-scrollbar { width: 7px; height: 7px; }
+        .sidebar-body::-webkit-scrollbar-track, .custom-select-options::-webkit-scrollbar-track, .modal-body::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-body::-webkit-scrollbar-thumb, .custom-select-options::-webkit-scrollbar-thumb, .modal-body::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+
+        /* --- БЛОКИ ФИЛЬТРОВ --- */
+        .filter-block { border-bottom: 1px solid var(--border-color); }
+        .filter-header { padding: 14px 24px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13px; color: var(--text-main); background: var(--bg-panel); transition: var(--transition); }
+        .filter-header:hover { background: #f8fafc; color: var(--color-primary); }
+        .chevron { transition: transform 0.2s ease; font-size: 10px; color: var(--text-light); }
+        .filter-block.active .chevron { transform: rotate(180deg); color: var(--color-primary); }
+        .filter-content { display: none; padding: 16px 24px; background: var(--bg-panel); }
+        .filter-block.active .filter-content { display: block; }
+
+        .form-group { margin-bottom: 16px; display: flex; flex-direction: column; gap: 4px;}
+        .form-group:last-child { margin-bottom: 0; }
+        
+        label.block-label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+        
+        .input-field, .custom-select-header, .custom-select-search input { width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--border-radius-sm); background-color: #f8fafc; color: var(--text-main); font-size: 12.5px; font-weight: 600; font-family: inherit; box-sizing: border-box; outline: none; transition: var(--transition); }
+        .input-field:hover, .custom-select-header:hover, .custom-select-search input:hover { border-color: #94a3b8; background-color: #ffffff; }
+        .input-field:focus, .custom-select-search input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 91, 255, 0.15); background-color: #ffffff; }
+        
+        .range-inputs { display: flex; align-items: center; gap: 8px; }
+        .range-inputs span { color: var(--text-light); font-weight: 800; }
+
+        .toggle-group { display: flex; background: #f1f5f9; padding: 3px; border-radius: var(--border-radius-sm); border: 1px solid var(--border-color); margin-bottom: 6px; }
+        .toggle-btn { flex: 1; text-align: center; padding: 6px 8px; font-size: 11px; font-weight: 700; border-radius: 4px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; transition: var(--transition); }
+        .toggle-btn:hover:not(.active) { color: var(--text-main); }
+        .toggle-btn.active { background: #ffffff; color: var(--text-main); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .mode-content { display: none; }
+        .mode-content.active { display: block; }
+
+        .custom-select { position: relative; width: 100%; }
+        .custom-select-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .select-controls { display: flex; align-items: center; gap: 8px; }
+        .clear-select { color: var(--color-primary); font-size: 16px; font-weight: bold; cursor: pointer; display: none; line-height: 1; padding-bottom: 2px; }
+        .clear-select:hover { color: var(--color-primary-hover); }
+
+        .custom-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; margin-top: 6px; background: #fff; border: 1px solid var(--border-color); border-radius: var(--border-radius-sm); box-shadow: var(--shadow-md); z-index: 100; display: none; flex-direction: column; max-height: 220px; }
+        .custom-select-dropdown.show { display: flex; }
+        .custom-select-search { padding: 8px; border-bottom: 1px solid var(--border-color); background: #f8fafc; border-radius: 6px 6px 0 0; }
+        .custom-select-search input { padding: 6px 10px; font-weight: 500;}
+        .custom-select-options { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+        
+        .custom-select-options label, .modal-body label { display: flex; align-items: center; padding: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; border-radius: 4px; transition: var(--transition); color: var(--text-main); }
+        .custom-select-options label:hover, .modal-body label:hover { background: #f1f5f9; color: var(--color-primary); }
+        .custom-select-options input[type="checkbox"], .modal-body input[type="checkbox"] { margin-right: 8px; accent-color: var(--color-primary); width: 15px; height: 15px; cursor: pointer; }
+        .empty-search { display: none; padding: 12px; font-size: 12px; color: var(--text-muted); text-align: center; font-weight: 500;}
+
+        .dynamic-field-row { display: flex; align-items: center; gap: 10px; }
+        .dynamic-field-row .custom-select { flex: 1; min-width: 0; }
+        .remove-filter-btn { background: #fff0f0; border: 1px solid #fecaca; color: var(--danger); border-radius: var(--border-radius-sm); width: 32px; height: 32px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+        .remove-filter-btn:hover { background: var(--danger); color: white; border-color: var(--danger); }
+        
+        .add-filter-btn { display: flex; align-items: center; justify-content: center; width: calc(100% - 48px); margin: 20px 24px; padding: 10px; background: var(--color-primary-soft); color: var(--color-primary); border: 1px dashed #b8d7ff; border-radius: var(--border-radius-sm); cursor: pointer; font-size: 13px; font-weight: 700; transition: var(--transition); }
+        .add-filter-btn:hover { background: #dbeafe; border-color: var(--color-primary); }
+
+        .sidebar-footer { padding: 16px 24px; border-top: 1px solid var(--border-color); background: var(--bg-panel); z-index: 10; position: relative; box-shadow: 0 -4px 12px rgba(0,0,0,0.02); }
+        
+        .btn-apply { width: 100%; height: 40px; background: linear-gradient(135deg, #091e3e 0%, #17386d 100%); color: white; border: none; border-radius: var(--border-radius-sm); font-size: 13px; font-weight: 700; cursor: pointer; transition: var(--transition); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(9, 30, 62, 0.2); }
+        .btn-apply:hover { background: linear-gradient(135deg, #0f2b59 0%, #204b91 100%); transform: translateY(-1px); box-shadow: 0 4px 10px rgba(9, 30, 62, 0.3); }
+
+        /* --- МОДАЛЬНЫЕ ОКНА ОБЩЕЕ --- */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 30, 54, 0.4); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+        .modal-content { background: var(--bg-panel); border-radius: var(--border-radius-lg); display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.15); border: 1px solid var(--border-color); overflow: hidden; max-height: 85vh;}
+        .modal-header { padding: 18px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
+        .modal-header h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--text-main); }
+        .close-modal { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text-muted); transition: var(--transition); line-height: 1;}
+        .close-modal:hover { color: var(--danger); }
+        .modal-body { padding: 20px 24px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 18px 24px; border-top: 1px solid var(--border-color); background: #f8fafc; display: flex; gap: 12px;}
+
+        /* Модалка: Добавление атрибутов */
+        .attr-modal { width: 440px; }
+        .category-title { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin: 16px 0 8px 0; }
+        .category-title:first-child { margin-top: 0; }
+        .btn-modal-apply { width: 100%; background: var(--color-primary); color: #ffffff; border: none; border-radius: var(--border-radius-sm); padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; transition: var(--transition); box-shadow: 0 2px 6px rgba(0, 91, 255, 0.2); }
+        .btn-modal-apply:hover { background: var(--color-primary-hover); box-shadow: 0 4px 10px rgba(0, 91, 255, 0.3); }
+
+        /* Модалка: Таблицы (Проводник и Изменения) */
+        .presets-modal { width: 780px; max-width: 95vw; }
+        .presets-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 16px;}
+        .presets-controls .search-box { flex: 1; max-width: 300px; }
+        .checkbox-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--text-main); user-select: none;}
+        .checkbox-label input { accent-color: var(--color-primary); width: 16px; height: 16px; cursor: pointer;}
+        
+        .table-container { border: 1px solid var(--border-color); border-radius: var(--border-radius-sm); overflow-y: auto; max-height: 400px; }
+        .table-presets { width: 100%; border-collapse: collapse; text-align: left; }
+        .table-presets th { background: #f1f5f9; padding: 12px 16px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--border-color); }
+        .table-presets td { padding: 12px 16px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--border-color); color: var(--text-main); vertical-align: middle; }
+        .table-presets tr:last-child td { border-bottom: none; }
+        .table-presets tr:hover { background: #f8fafc; }
+        
+        .active-preset-row { background: #f0f7ff !important; }
+        .active-preset-row td { border-bottom-color: #dbeafe; }
+        .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: #e2e8f0; color: var(--text-muted); margin-left: 8px; vertical-align: middle; text-transform: uppercase;}
+        .badge.own { background: var(--color-primary-soft); color: var(--color-primary); }
+        .badge.active { background: var(--color-primary); color: white; border: none; }
+
+        .editable-cell { padding: 4px 8px; margin: -4px -8px; border-radius: 4px; border: 1px dashed transparent; outline: none; transition: var(--transition); }
+        .editable-cell[contenteditable="true"]:hover { border-color: #cbd5e1; background: #ffffff; cursor: text; }
+        .editable-cell[contenteditable="true"]:focus { border-color: var(--color-primary); background: #ffffff; border-style: solid; box-shadow: 0 0 0 3px rgba(0, 91, 255, 0.15); }
+        
+        .action-btns { display: flex; gap: 6px; justify-content: flex-end; }
+        .action-btn { background: #ffffff; border: 1px solid var(--border-color); border-radius: 4px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); transition: var(--transition); }
+        .action-btn svg { width: 16px; height: 16px; }
+        .action-btn:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary); }
+        .action-btn:disabled { opacity: 0.4; cursor: not-allowed; background: #f8fafc; }
+        .action-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+
+        .modal-footer-presets { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-top: 1px solid var(--border-color); background: #f8fafc; }
+        .btn-modal { padding: 10px 16px; font-size: 13px; font-weight: 700; border-radius: var(--border-radius-sm); border: none; cursor: pointer; transition: var(--transition); }
+        .btn-modal.cancel { background: #e2e8f0; color: var(--text-main); }
+        .btn-modal.cancel:hover { background: #cbd5e1; }
+        .btn-modal.primary { background: var(--color-primary); color: white; box-shadow: 0 2px 6px rgba(0, 91, 255, 0.2); }
+        .btn-modal.primary:hover { background: var(--color-primary-hover); }
+
+        /* Кастомный цвет бэйджа в таблице изменений */
+        .type-added { background-color: #d1fae5 !important; color: #059669 !important; }
+        .type-removed { background-color: #fee2e2 !important; color: #dc2626 !important; }
+        .type-changed { background-color: #e0f2fe !important; color: #0284c7 !important; }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            Фильтры
+        </h2>
+        <div class="header-actions">
+            <button class="btn-icon" onclick="openExplorer()" title="Проводник фильтров (Пресеты)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/>
+                </svg>
+            </button>
+            <button class="btn-reset" onclick="resetFilters()">Сбросить</button>
+        </div>
+    </div>
+
+    <!-- Индикатор несохраненных изменений -->
+    <div id="unsaved-container" class="unsaved-container">
+        <div class="unsaved-badge" onclick="openUnsavedModal()" title="Нажмите, чтобы просмотреть сводку изменений">
+            НЕСОХРАНЕННЫЕ ИЗМЕНЕНИЯ: <span id="unsaved-count" style="margin-left: 4px;">0</span>
+        </div>
+    </div>
+
+    <div class="sidebar-body" id="filters-body">
+        
+        <div class="filter-block active">
+            <div class="filter-header" onclick="toggleBlock(this)">
+                <span>Системные параметры</span>
+                <span class="chevron">▼</span>
+            </div>
+            <div class="filter-content">
+                <div class="form-group">
+                    <label class="block-label">Дата среза</label>
+                    <input type="date" class="input-field" id="filter-date">
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Сортировка</label>
+                    <select class="input-field" id="filter-sort">
+                        <option value="turnover">По обороту</option>
+                        <option value="sales">По продажам в штуках</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Площадки</label>
+                    <div class="custom-select">
+                        <div class="custom-select-header" onclick="toggleDropdown(this)">
+                            <span class="select-value">Выберите...</span>
+                            <div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div>
+                        </div>
+                        <div class="custom-select-dropdown">
+                            <div class="custom-select-options">
+                                <label><input type="checkbox" value="SM" class="platform-cb"> SM</label>
+                                <label><input type="checkbox" value="SM_WB" class="platform-cb"> SM WB</label>
+                                <label><input type="checkbox" value="SM_Ozon" class="platform-cb"> SM Ozon</label>
+                                <label><input type="checkbox" value="WB" class="platform-cb"> WB</label>
+                                <label><input type="checkbox" value="Ozon" class="platform-cb"> Ozon</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-block">
+            <div class="filter-header" onclick="toggleBlock(this)">
+                <span>Продавцы и Бренды</span>
+                <span class="chevron">▼</span>
+            </div>
+            <div class="filter-content">
+                
+                <div class="form-group">
+                    <label class="block-label">Конкуренты</label>
+                    <div class="toggle-group">
+                        <button type="button" class="toggle-btn active" onclick="switchFilterMode('competitors', 'select', this)">Список</button>
+                        <button type="button" class="toggle-btn" onclick="switchFilterMode('competitors', 'top', this)">Топ - N</button>
+                    </div>
+                    
+                    <div id="competitors-select" class="mode-content active">
+                        <div class="custom-select">
+                            <div class="custom-select-header" onclick="toggleDropdown(this)">
+                                <span class="select-value">Выберите...</span>
+                                <div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div>
+                            </div>
+                            <div class="custom-select-dropdown">
+                                <div class="custom-select-search"><input type="text" placeholder="Поиск конкурента..." oninput="filterOptions(this)"></div>
+                                <div class="custom-select-options">
+                                    <label><input type="checkbox"> Топ Конкурент 1</label>
+                                    <label><input type="checkbox"> МегаСеллер</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="competitors-top" class="mode-content">
+                        <input type="number" class="input-field" placeholder="Укажите количество (например, 10)" id="competitors-top-input">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="block-label">Бренды</label>
+                    <div class="toggle-group">
+                        <button type="button" class="toggle-btn active" onclick="switchFilterMode('brands', 'select', this)">Список</button>
+                        <button type="button" class="toggle-btn" onclick="switchFilterMode('brands', 'top', this)">Топ - N</button>
+                    </div>
+
+                    <div id="brands-select" class="mode-content active">
+                        <div class="custom-select">
+                            <div class="custom-select-header" onclick="toggleDropdown(this)">
+                                <span class="select-value">Выберите...</span>
+                                <div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div>
+                            </div>
+                            <div class="custom-select-dropdown">
+                                <div class="custom-select-search"><input type="text" placeholder="Поиск бренда..." oninput="filterOptions(this)"></div>
+                                <div class="custom-select-options">
+                                    <label><input type="checkbox"> Nike</label>
+                                    <label><input type="checkbox"> Adidas</label>
+                                    <label><input type="checkbox"> Puma</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="brands-top" class="mode-content">
+                        <input type="number" class="input-field" placeholder="Укажите количество (например, 5)" id="brands-top-input">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="block-label">Рейтинг продавца</label>
+                    <div class="range-inputs">
+                        <input type="number" step="0.1" class="input-field" placeholder="От" id="seller-rating-min">
+                        <span>-</span><input type="number" step="0.1" class="input-field" placeholder="До">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Количество оценок</label>
+                    <div class="range-inputs">
+                        <input type="number" class="input-field" placeholder="От" id="seller-reviews-min">
+                        <span>-</span><input type="number" class="input-field" placeholder="До">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-block">
+            <div class="filter-header" onclick="toggleBlock(this)">
+                <span>Показатели конкурента</span>
+                <span class="chevron">▼</span>
+            </div>
+            <div class="filter-content">
+                <div class="form-group">
+                    <label class="block-label">Документы</label>
+                    <div class="custom-select">
+                        <div class="custom-select-header" onclick="toggleDropdown(this)">
+                            <span class="select-value">Выберите...</span>
+                            <div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div>
+                        </div>
+                        <div class="custom-select-dropdown">
+                            <div class="custom-select-options">
+                                <label><input type="checkbox" class="doc-cb"> Оригинал</label>
+                                <label><input type="checkbox" class="doc-cb"> Декларация</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="block-label">Цена (₽)</label>
+                    <div class="range-inputs">
+                        <input type="number" class="input-field" placeholder="От" id="price-rub-min">
+                        <span>-</span>
+                        <input type="number" class="input-field" placeholder="До" id="price-rub-max">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="block-label">Оборот (₽)</label>
+                    <div class="range-inputs"><input type="number" class="input-field" placeholder="От" id="sales-rub-min"><span>-</span><input type="number" class="input-field" placeholder="До"></div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Продажи (шт)</label>
+                    <div class="range-inputs"><input type="number" class="input-field" placeholder="От" id="sales-pcs-min"><span>-</span><input type="number" class="input-field" placeholder="До"></div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Просмотры</label>
+                    <div class="range-inputs"><input type="number" class="input-field" placeholder="От"><span>-</span><input type="number" class="input-field" placeholder="До"></div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Рейтинг товара</label>
+                    <div class="range-inputs"><input type="number" step="0.1" class="input-field" placeholder="От"><span>-</span><input type="number" step="0.1" class="input-field" placeholder="До"></div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Отзывы (кол-во)</label>
+                    <div class="range-inputs"><input type="number" class="input-field" placeholder="От"><span>-</span><input type="number" class="input-field" placeholder="До"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-block">
+            <div class="filter-header" onclick="toggleBlock(this)">
+                <span>Основные атрибуты</span>
+                <span class="chevron">▼</span>
+            </div>
+            <div class="filter-content">
+                <div class="form-group">
+                    <label class="block-label">Категория</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown"><div class="custom-select-options">
+                            <label><input type="checkbox">Одежда</label><label><input type="checkbox">Обувь</label><label><input type="checkbox">Инвентарь</label><label><input type="checkbox">Аксессуары</label>
+                        </div></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Тип товара</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown">
+                            <div class="custom-select-search"><input type="text" placeholder="Поиск типа товара..." oninput="filterOptions(this)"></div>
+                            <div class="custom-select-options">
+                                <label><input type="checkbox">Кроссовки</label><label><input type="checkbox">Куртки</label><label><input type="checkbox">Сумки</label><label><input type="checkbox">Футболки</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Возраст</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown"><div class="custom-select-options">
+                            <label><input type="checkbox">Взрослые</label><label><input type="checkbox">Подростки</label><label><input type="checkbox">Дети</label><label><input type="checkbox">Малыши</label>
+                        </div></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Пол</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown"><div class="custom-select-options">
+                            <label><input type="checkbox">Мужской</label><label><input type="checkbox">Женский</label><label><input type="checkbox">Детский</label><label><input type="checkbox">Унисекс</label>
+                        </div></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Назначение (Виды спорта)</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown">
+                            <div class="custom-select-search"><input type="text" placeholder="Поиск назначения..." oninput="filterOptions(this)"></div>
+                            <div class="custom-select-options">
+                                <label><input type="checkbox">Бег</label><label><input type="checkbox">Фитнес</label><label><input type="checkbox">Единоборства</label><label><input type="checkbox">Повседневная</label><label><input type="checkbox">Туризм</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="block-label">Сезон</label>
+                    <div class="custom-select"><div class="custom-select-header" onclick="toggleDropdown(this)"><span class="select-value">Выберите...</span><div class="select-controls"><span class="clear-select">&times;</span><span class="chevron">▼</span></div></div>
+                        <div class="custom-select-dropdown"><div class="custom-select-options">
+                            <label><input type="checkbox">Зима</label><label><input type="checkbox">Лето</label><label><input type="checkbox">Демисезон</label><label><input type="checkbox">Мультисезон</label>
+                        </div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-block active" id="dynamic-attributes-block" style="display: none;">
+            <div class="filter-header" onclick="toggleBlock(this)">
+                <span style="color: var(--color-primary);">Дополнительные атрибуты</span>
+                <span class="chevron">▼</span>
+            </div>
+            <div class="filter-content" id="dynamic-filters-container"></div>
+        </div>
+
+        <button class="add-filter-btn" onclick="openDynamicModal()">+ Добавить атрибут</button>
+
+    </div>
+    <div class="sidebar-footer">
+        <button class="btn-apply" onclick="applyFilters()">Применить параметры</button>
+    </div>
+</aside>
+
+<!-- МОДАЛЬНОЕ ОКНО 1: Добавление атрибутов -->
+<div class="modal-overlay" id="dynamicModal">
+    <div class="modal-content attr-modal">
+        <div class="modal-header">
+            <h3>Добавить атрибут</h3>
+            <button class="close-modal" onclick="closeDynamicModal()" title="Закрыть">&times;</button>
+        </div>
+        <div class="modal-body" id="modal-attributes-list"></div>
+        <div class="modal-footer">
+            <button class="btn-modal-apply" onclick="addSelectedDynamicFilters()">Добавить выбранные</button>
+        </div>
+    </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО 2: ПРОВОДНИК ФИЛЬТРОВ -->
+<div class="modal-overlay" id="explorerModal">
+    <div class="modal-content presets-modal">
+        <div class="modal-header">
+            <h3>Проводник сохраненных фильтров</h3>
+            <button class="close-modal" onclick="closeExplorer()" title="Закрыть">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="presets-controls">
+                <input type="text" class="input-field search-box" id="explorer-search" placeholder="Поиск по названию или автору..." oninput="renderPresets()">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="show-others-cb" onchange="renderPresets()">
+                    Отображать фильтры других пользователей
+                </label>
+            </div>
+            <div class="table-container">
+                <table class="table-presets">
+                    <thead><tr><th style="width: 40%;">Название фильтра</th><th style="width: 25%;">Автор</th><th style="width: 10%; text-align: center;">Скрыт</th><th style="width: 25%; text-align: right;">Действия</th></tr></thead>
+                    <tbody id="presets-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="modal-footer-presets">
+            <button class="btn-modal cancel" onclick="closeExplorer()">Отменить</button>
+            <button class="btn-modal primary" onclick="saveAsNewPreset()">+ Сохранить как новый</button>
+        </div>
+    </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО 3: СВОДКА ИЗМЕНЕНИЙ -->
+<div class="modal-overlay" id="unsavedModal">
+    <div class="modal-content presets-modal" style="width: 750px;">
+        <div class="modal-header">
+            <h3>Сводка изменений параметров</h3>
+            <button class="close-modal" onclick="closeUnsavedModal()" title="Закрыть">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="table-container">
+                <table class="table-presets">
+                    <thead>
+                        <tr>
+                            <th style="width: 35%;">Название фильтра / поля</th>
+                            <th style="width: 25%;">Действие</th>
+                            <th style="width: 20%;">Было</th>
+                            <th style="width: 20%;">Стало</th>
+                        </tr>
+                    </thead>
+                    <tbody id="unsaved-table-body">
+                        <!-- Рендер через JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="modal-footer-presets" style="justify-content: flex-end;">
+            <button class="btn-modal cancel" style="margin-right: auto;" onclick="revertUnsavedChanges()">Отменить изменения</button>
+            <button class="btn-modal cancel" onclick="closeUnsavedModal()">Закрыть (продолжить настройку)</button>
+            <button class="btn-modal primary" style="margin-left: 12px;" onclick="applyAndCloseUnsaved()">Сохранить и применить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // СИСТЕМА ДЕТАЛЬНОГО ОТСЛЕЖИВАНИЯ ИЗМЕНЕНИЙ (DIFF ENGINE)
+    // ==========================================
+    let baseStateInputs = {};
+    let baseDynamicHTML = "";
+    let currentDiffs = []; 
+    
+    function formatVal(val, type) {
+        if (type === 'checkbox' || type === 'radio') return val ? 'Выбрано' : 'Не выбрано';
+        if (val === '' || val === null) return 'Пусто';
+        return val;
+    }
+
+    // Собираем все инпуты с разделением названий (группа / само значение)
+    function captureDetailedState() {
+        const state = {};
+        const inputs = document.querySelectorAll('#filters-body input:not(.custom-select-search input), #filters-body select');
+        
+        inputs.forEach((el, index) => {
+            const uniqueId = el.id || el.getAttribute('data-tracking-id') || `input_track_${index}`;
+            if (!el.getAttribute('data-tracking-id')) el.setAttribute('data-tracking-id', uniqueId);
+
+            const dynBlock = el.closest('.dynamic-attr');
+            const dynTitle = dynBlock ? dynBlock.querySelector('.block-label').innerText.trim() : '';
+
+            const blockLabel = el.closest('.form-group')?.querySelector('.block-label')?.innerText.trim() || '';
+            const inlineLabel = el.closest('label')?.innerText.trim() || '';
+            const placeholder = el.placeholder ? `(${el.placeholder})` : '';
+            
+            // Название группы (Например: Тип товара)
+            let groupLabel = dynTitle ? `Атрибут [${dynTitle}]` : blockLabel;
+            if (!groupLabel && placeholder) groupLabel = placeholder;
+            if (!groupLabel) groupLabel = 'Параметр';
+
+            // Итоговый Label (Для обычных полей — группа, для чекбоксов — только группа)
+            let labelText = el.type === 'checkbox' ? inlineLabel : (blockLabel ? `${blockLabel} ${placeholder}` : (placeholder || 'Параметр'));
+
+            const val = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+            state[uniqueId] = { 
+                id: uniqueId, 
+                groupLabel: groupLabel, // Храним "Тип товара"
+                itemLabel: inlineLabel, // Храним "Куртки"
+                label: labelText,       // Для обычных инпутов
+                value: val, 
+                type: el.type 
+            };
+        });
+        return state;
+    }
+
+    function saveCurrentStateAsBase() {
+        baseStateInputs = captureDetailedState();
+        baseDynamicHTML = document.getElementById('dynamic-filters-container').innerHTML;
+        checkUnsavedChanges();
+    }
+
+    function checkUnsavedChanges() {
+        const currentState = captureDetailedState();
+        currentDiffs = [];
+
+        for (const key in baseStateInputs) {
+            if (!(key in currentState)) {
+                // Удален фильтр целиком
+                currentDiffs.push({
+                    label: baseStateInputs[key].groupLabel || baseStateInputs[key].label,
+                    type: 'Удален фильтр',
+                    cssClass: 'type-removed',
+                    oldVal: formatVal(baseStateInputs[key].value, baseStateInputs[key].type),
+                    newVal: '-',
+                    oldStrike: true,
+                    newStrike: false
+                });
+            } else if (baseStateInputs[key].value !== currentState[key].value) {
+                // Изменилось значение
+                let changeType = 'Изменено условие';
+                let cssClass = 'type-changed';
+                let displayLabel = baseStateInputs[key].label;
+                let oldVal = formatVal(baseStateInputs[key].value, baseStateInputs[key].type);
+                let newVal = formatVal(currentState[key].value, currentState[key].type);
+                let oldStrike = true; // Зачеркиваем старое по умолчанию
+                let newStrike = false;
+                
+                // Специальная логика для чекбоксов
+                if (currentState[key].type === 'checkbox') {
+                    changeType = currentState[key].value ? 'Добавлено значение' : 'Убрано значение';
+                    cssClass = currentState[key].value ? 'type-added' : 'type-removed';
+                    displayLabel = baseStateInputs[key].groupLabel; // Выводим "Тип товара"
+                    
+                    if (currentState[key].value) {
+                        // Было Не выбрано, стало Выбрано
+                        oldVal = '-';
+                        newVal = baseStateInputs[key].itemLabel; // "Куртки"
+                        oldStrike = false;
+                        newStrike = false;
+                    } else {
+                        // Было Выбрано, стало Не выбрано
+                        oldVal = baseStateInputs[key].itemLabel; // "Куртки" (без зачеркивания)
+                        newVal = baseStateInputs[key].itemLabel; // "Куртки" (будет зачеркнуто)
+                        oldStrike = false;
+                        newStrike = true;
+                    }
+                }
+
+                currentDiffs.push({
+                    label: displayLabel,
+                    type: changeType,
+                    cssClass: cssClass,
+                    oldVal: oldVal,
+                    newVal: newVal,
+                    oldStrike: oldStrike,
+                    newStrike: newStrike
+                });
+            }
+        }
+
+        // Проверка новых добавленных полей
+        for (const key in currentState) {
+            if (!(key in baseStateInputs)) {
+                currentDiffs.push({
+                    label: currentState[key].groupLabel || currentState[key].label,
+                    type: 'Добавлен фильтр',
+                    cssClass: 'type-added',
+                    oldVal: '-',
+                    newVal: formatVal(currentState[key].value, currentState[key].type),
+                    oldStrike: false,
+                    newStrike: false
+                });
+            }
+        }
+
+        const diffCount = currentDiffs.length;
+        const container = document.getElementById('unsaved-container');
+        const countSpan = document.getElementById('unsaved-count');
+        
+        if (diffCount > 0) {
+            countSpan.innerText = diffCount;
+            container.style.display = 'block';
+        } else {
+            container.style.display = 'none';
+        }
+    }
+
+    document.getElementById('filters-body').addEventListener('input', checkUnsavedChanges);
+    document.getElementById('filters-body').addEventListener('change', checkUnsavedChanges);
+
+    // ==========================================
+    // ЛОГИКА ОКНА "СВОДКА ИЗМЕНЕНИЙ"
+    // ==========================================
+    const unsavedModal = document.getElementById('unsavedModal');
+
+    function openUnsavedModal() {
+        const tbody = document.getElementById('unsaved-table-body');
+        tbody.innerHTML = '';
+
+        if (currentDiffs.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 30px; color: var(--text-muted);">Изменений не обнаружено</td></tr>`;
+        } else {
+            currentDiffs.forEach(diff => {
+                // Применяем стили зачеркивания динамически
+                const oldStyle = diff.oldStrike ? 'color:var(--text-muted); text-decoration: line-through;' : 'color:var(--text-muted);';
+                const newStyle = diff.newStrike ? 'color:var(--text-muted); text-decoration: line-through;' : 'font-weight:700; color:var(--text-main);';
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight:600; color:var(--text-main);">${diff.label}</td>
+                    <td><span class="badge ${diff.cssClass}" style="margin-left:0;">${diff.type}</span></td>
+                    <td style="${oldStyle}">${diff.oldVal}</td>
+                    <td style="${newStyle}">${diff.newVal}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        unsavedModal.style.display = 'flex';
+    }
+
+    function closeUnsavedModal() { unsavedModal.style.display = 'none'; }
+
+    function revertUnsavedChanges() {
+        document.getElementById('dynamic-filters-container').innerHTML = baseDynamicHTML;
+        if (baseDynamicHTML.trim() === '') {
+            document.getElementById('dynamic-attributes-block').style.display = 'none';
+            document.getElementById('dynamic-attributes-block').classList.remove('active');
+        } else {
+            document.getElementById('dynamic-attributes-block').style.display = 'block';
+        }
+
+        const currentInputs = document.querySelectorAll('#filters-body input:not(.custom-select-search input), #filters-body select');
+        currentInputs.forEach(el => {
+            const uniqueId = el.id || el.getAttribute('data-tracking-id');
+            const baseData = baseStateInputs[uniqueId];
+            if (baseData) {
+                if (el.type === 'checkbox' || el.type === 'radio') { el.checked = baseData.value; } 
+                else { el.value = baseData.value; }
+            }
+        });
+
+        document.querySelectorAll('.custom-select').forEach(updateSelectHeader);
+        checkUnsavedChanges(); 
+        closeUnsavedModal();
+    }
+
+    function applyAndCloseUnsaved() {
+        saveCurrentStateAsBase(); // Фиксируем пресет, сбрасывая плашку
+        applyFilters(); 
+        closeUnsavedModal();
+    }
+
+    // ==========================================
+    // ЛОГИКА ПРОВОДНИКА ФИЛЬТРОВ
+    // ==========================================
+    const CURRENT_USER = "Иван Иванов";
+    let idCounter = 4;
+    let activePresetId = 1; 
+    
+    let presetsDB = [
+        { id: 1, name: "Мой фильтр (Одежда Q3)", author: CURRENT_USER, isPrivate: true, isOwn: true },
+        { id: 2, name: "Кроссовки > 5000₽", author: "Алексей Смирнов", isPrivate: false, isOwn: false },
+        { id: 3, name: "Секретный тест", author: "Мария Иванова", isPrivate: true, isOwn: false }
+    ];
+
+    const expModal = document.getElementById('explorerModal');
+    const presetsTbody = document.getElementById('presets-table-body');
+    const searchInput = document.getElementById('explorer-search');
+    const showOthersCb = document.getElementById('show-others-cb');
+
+    function openExplorer() { expModal.style.display = 'flex'; renderPresets(); }
+    function closeExplorer() { expModal.style.display = 'none'; searchInput.value = ''; }
+
+    function renderPresets() {
+        const query = searchInput.value.toLowerCase();
+        const showOthers = showOthersCb.checked;
+        presetsTbody.innerHTML = '';
+
+        presetsDB.forEach(preset => {
+            if (!preset.isOwn && !showOthers) return; 
+            if (!preset.isOwn && preset.isPrivate) return; 
+            const searchStr = `${preset.name} ${preset.author}`.toLowerCase();
+            if (query && !searchStr.includes(query)) return;
+
+            const tr = document.createElement('tr');
+            const isActive = preset.id === activePresetId;
+            if (isActive) tr.classList.add('active-preset-row');
+
+            const editableAttr = preset.isOwn ? `contenteditable="true" onblur="updatePresetName(${preset.id}, this.innerText)" title="Кликните для редактирования"` : '';
+            let badgesHtml = preset.isOwn ? `<span class="badge own">МОЙ</span>` : ``; 
+            if (isActive) badgesHtml += `<span class="badge active">АКТИВЕН</span>`;
+
+            const privateDisabled = !preset.isOwn ? 'disabled' : '';
+            const privateChecked = preset.isPrivate ? 'checked' : '';
+            const btnDisabledAttr = !preset.isOwn ? 'disabled title="Нет прав"' : '';
+
+            tr.innerHTML = `
+                <td><div class="editable-cell" ${editableAttr}>${preset.name}</div></td>
+                <td>${preset.author} ${badgesHtml}</td>
+                <td style="text-align: center;">
+                    <input type="checkbox" style="cursor:pointer; width:16px; height:16px; accent-color: var(--color-primary);" 
+                           ${privateChecked} ${privateDisabled} onchange="updatePresetPrivacy(${preset.id}, this.checked)">
+                </td>
+                <td>
+                    <div class="action-btns">
+                        <button class="action-btn" title="Применить параметры" onclick="applyPresetToDashboard(${preset.id})"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+                        <button class="action-btn" title="Сохранить (перезаписать)" ${btnDisabledAttr} onclick="overwritePreset(${preset.id})"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg></button>
+                        <button class="action-btn" title="Копировать" onclick="copyPreset(${preset.id})"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button>
+                        <button class="action-btn danger" title="Удалить" ${btnDisabledAttr} onclick="deletePreset(${preset.id})"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+                    </div>
+                </td>
+            `;
+            presetsTbody.appendChild(tr);
+        });
+        if (presetsTbody.innerHTML === '') { presetsTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 30px; color: var(--text-muted);">Ничего не найдено</td></tr>`; }
+    }
+
+    window.updatePresetName = function(id, newName) { const preset = presetsDB.find(p => p.id === id); if (preset && preset.isOwn) { preset.name = newName.trim() || "Без названия"; } };
+    window.updatePresetPrivacy = function(id, isPrivate) { const preset = presetsDB.find(p => p.id === id); if (preset && preset.isOwn) { preset.isPrivate = isPrivate; } };
+    
+    window.saveAsNewPreset = function() {
+        const newId = idCounter++;
+        presetsDB.unshift({ id: newId, name: "Новый фильтр", author: CURRENT_USER, isPrivate: true, isOwn: true });
+        activePresetId = newId; saveCurrentStateAsBase(); renderPresets();
+    };
+
+    window.copyPreset = function(id) {
+        const original = presetsDB.find(p => p.id === id);
+        if (original) { presetsDB.unshift({ id: idCounter++, name: `Копия ${original.name}`, author: CURRENT_USER, isPrivate: true, isOwn: true }); renderPresets(); }
+    };
+
+    window.overwritePreset = function(id) {
+        const preset = presetsDB.find(p => p.id === id);
+        if (preset && preset.isOwn) {
+            activePresetId = id; saveCurrentStateAsBase(); renderPresets();
+            alert(`Успешно сохранено в: «${preset.name}»`);
+        }
+    };
+
+    window.deletePreset = function(id) {
+        const preset = presetsDB.find(p => p.id === id);
+        if (preset && preset.isOwn) {
+            if (confirm(`Вы уверены, что хотите удалить фильтр «${preset.name}»?`)) {
+                presetsDB = presetsDB.filter(p => p.id !== id);
+                if (activePresetId === id) activePresetId = null;
+                renderPresets();
+            }
+        }
+    };
+
+    window.applyPresetToDashboard = function(id) {
+        const preset = presetsDB.find(p => p.id === id);
+        if (preset) { activePresetId = id; saveCurrentStateAsBase(); alert(`Фильтр «${preset.name}» применен!`); closeExplorer(); }
+    };
+
+    // ==========================================
+    // UI ЛОГИКА ФИЛЬТРОВ И ВЫПАДАЮЩИХ СПИСКОВ
+    // ==========================================
+    function toggleBlock(headerElement) { headerElement.parentElement.classList.toggle('active'); }
+
+    function switchFilterMode(fieldId, mode, btn) {
+        const group = btn.closest('.toggle-group');
+        group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        document.getElementById(`${fieldId}-select`).classList.remove('active');
+        document.getElementById(`${fieldId}-top`).classList.remove('active');
+        document.getElementById(`${fieldId}-${mode}`).classList.add('active');
+    }
+
+    function toggleDropdown(header) {
+        const dropdown = header.nextElementSibling;
+        const isShow = dropdown.classList.contains('show');
+        document.querySelectorAll('.custom-select-dropdown.show').forEach(el => { if (el !== dropdown) el.classList.remove('show'); });
+        if (!isShow) {
+            dropdown.classList.add('show');
+            const searchInput = dropdown.querySelector('.custom-select-search input');
+            if (searchInput) searchInput.focus();
+        } else { dropdown.classList.remove('show'); }
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.custom-select') && !e.target.matches('.clear-select')) {
+            document.querySelectorAll('.custom-select-dropdown.show').forEach(el => el.classList.remove('show'));
+        }
+        if (e.target.matches('.clear-select')) {
+            e.stopPropagation();
+            const container = e.target.closest('.custom-select');
+            container.querySelectorAll('.custom-select-options input[type="checkbox"]').forEach(cb => cb.checked = false);
+            updateSelectHeader(container);
+            checkUnsavedChanges();
+        }
+    });
+
+    document.addEventListener('change', (e) => {
+        if (e.target.matches('.custom-select-options input[type="checkbox"]')) { updateSelectHeader(e.target.closest('.custom-select')); }
+    });
+
+    function updateSelectHeader(container) {
+        const checked = container.querySelectorAll('.custom-select-options input[type="checkbox"]:checked');
+        const headerText = container.querySelector('.select-value');
+        const clearBtn = container.querySelector('.clear-select');
+        
+        if (checked.length === 0) {
+            headerText.textContent = 'Выберите...';
+            headerText.style.color = 'var(--text-main)';
+            if (clearBtn) clearBtn.style.display = 'none';
+        } else if (checked.length === 1) {
+            headerText.textContent = checked[0].parentElement.textContent.trim();
+            headerText.style.color = 'var(--color-primary)';
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+        } else {
+            headerText.textContent = `Выбрано: ${checked.length}`;
+            headerText.style.color = 'var(--color-primary)';
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+        }
+    }
+
+    function filterOptions(input) {
+        const term = input.value.toLowerCase();
+        const optionsContainer = input.closest('.custom-select-dropdown').querySelector('.custom-select-options');
+        let hasVisible = false;
+
+        optionsContainer.querySelectorAll('label').forEach(label => {
+            if (label.textContent.toLowerCase().includes(term)) { label.style.display = 'flex'; hasVisible = true; } 
+            else { label.style.display = 'none'; }
+        });
+        const emptyMsg = optionsContainer.querySelector('.empty-search');
+        if (emptyMsg) emptyMsg.style.display = hasVisible ? 'none' : 'block';
+    }
+
+    // ==========================================
+    // ПОЛНЫЙ СПИСОК ДИНАМИЧЕСКИХ АТРИБУТОВ 
+    // ==========================================
+    const dynamicAttributes = {
+        "Состав и материалы": ["Состав", "Мат верха", "Мат подкладки", "Мат подошвы", "Стелька", "Текстура материала"],
+        "Визуальные характеристики": ["Цвет", "Принт", "Элементы декора", "Форма мыса (носка)"],
+        "Погодные условия": ["защита от влаги", "тип утеплителя", "защита от УФ"],
+        "Конструктивные особенности": ["Высота подошвы", "Высота силуэта", "Тип голенища", "Полнота обуви", "Тип застежки", "Обувь с подсветкой", "Светоотражающие детали"],
+        "Спортивные характеристики": ["Тип протектора", "Тип фиксации голеностопа", "Уровень амортизации", "Сохранение тепла (Уровень термоизоляции)", "Защита мыска", "Перепад высоты подошвы (дроп)", "Маркировка Non-Marking", "Вес товара", "Тип покрытия", "Назначение беговой обуви", "Наличие карбоновой пластины", "Форма колодки", "Жесткость резины подошвы", "Тип корта", "Боковая поддержка и стабильность", "Сложность маршрута", "Обрезинка (рант)", "Тип тренировки", "Эффективная высота каблука (для штангеток)", "Количество ремней фиксации (для штангеток)", "Тип подметки", "Гибкость подошвы"]
+    };
+
+    const modalList = document.getElementById('modal-attributes-list');
+    for (const [category, items] of Object.entries(dynamicAttributes)) {
+        const catTitle = document.createElement('div');
+        catTitle.className = 'category-title';
+        catTitle.innerText = category;
+        modalList.appendChild(catTitle);
+        const group = document.createElement('div');
+        group.style.display = 'flex'; group.style.flexDirection = 'column'; group.style.gap = '2px'; group.style.marginBottom = '12px';
+        items.forEach(item => {
+            const label = document.createElement('label');
+            label.innerHTML = `<input type="checkbox" value="${item}" class="dyn-attr-checkbox"> ${item}`;
+            group.appendChild(label);
+        });
+        modalList.appendChild(group);
+    }
+
+    const dynModal = document.getElementById('dynamicModal');
+    function openDynamicModal() { dynModal.style.display = 'flex'; }
+    function closeDynamicModal() { dynModal.style.display = 'none'; }
+
+    function addSelectedDynamicFilters() {
+        const checkboxes = document.querySelectorAll('.dyn-attr-checkbox:checked');
+        const container = document.getElementById('dynamic-filters-container');
+        const attrBlock = document.getElementById('dynamic-attributes-block');
+        let hasNew = false;
+
+        checkboxes.forEach(cb => {
+            const attrName = cb.value;
+            const safeId = attrName.replace(/[^a-zA-Zа-яА-Я0-9]/g, '');
+
+            if(document.getElementById(`dyn-attr-${safeId}`)) { cb.checked = false; return; }
+            hasNew = true;
+
+            const field = document.createElement('div');
+            field.className = 'form-group dynamic-attr';
+            field.id = `dyn-attr-${safeId}`;
+            field.innerHTML = `
+                <label class="block-label">${attrName}</label>
+                <div class="dynamic-field-row">
+                    <div class="custom-select">
+                        <div class="custom-select-header" onclick="toggleDropdown(this)">
+                            <span class="select-value">Выберите...</span>
+                            <div class="select-controls"><span class="clear-select" title="Очистить">&times;</span><span class="chevron">▼</span></div>
+                        </div>
+                        <div class="custom-select-dropdown">
+                            <div class="custom-select-search"><input type="text" placeholder="Поиск значения..." oninput="filterOptions(this)"></div>
+                            <div class="custom-select-options">
+                                <label><input type="checkbox"> Значение 1</label>
+                                <label><input type="checkbox"> Значение 2</label>
+                                <span class="empty-search">Ничего не найдено</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="remove-filter-btn" onclick="removeDynamicFilter('${safeId}')" title="Удалить поле">&times;</button>
+                </div>
+            `;
+            container.appendChild(field);
+            cb.checked = false;
+        });
+
+        if (hasNew) {
+            attrBlock.style.display = 'block';
+            if(!attrBlock.classList.contains('active')) attrBlock.classList.add('active');
+        }
+        closeDynamicModal();
+        checkUnsavedChanges(); 
+    }
+
+    function removeDynamicFilter(safeId) {
+        const el = document.getElementById(`dyn-attr-${safeId}`);
+        if (el) el.remove();
+        if (document.getElementById('dynamic-filters-container').children.length === 0) {
+            document.getElementById('dynamic-attributes-block').style.display = 'none';
+        }
+        checkUnsavedChanges(); 
+    }
+
+    function resetFilters() {
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+        document.querySelectorAll('input[type="number"], input[type="text"], input[type="date"]').forEach(input => input.value = '');
+
+        document.getElementById('filter-sort').value = "turnover";
+        document.querySelectorAll('.platform-cb').forEach(cb => { if (cb.value === 'SM_WB' || cb.value === 'WB') cb.checked = true; });
+        
+        document.querySelectorAll('.toggle-group').forEach(group => {
+            const firstBtn = group.querySelector('.toggle-btn');
+            if(firstBtn) firstBtn.click();
+        });
+
+        document.getElementById('seller-rating-min').value = 4.7;
+        document.getElementById('seller-reviews-min').value = 1000;
+        document.querySelectorAll('.doc-cb').forEach(cb => cb.checked = true);
+        document.getElementById('sales-rub-min').value = 50000;
+        document.getElementById('sales-pcs-min').value = 100;
+        document.getElementById('price-rub-min').value = 1000;
+
+        document.getElementById('dynamic-filters-container').innerHTML = '';
+        document.getElementById('dynamic-attributes-block').style.display = 'none';
+        document.querySelectorAll('.custom-select').forEach(updateSelectHeader);
+
+        activePresetId = null; 
+        saveCurrentStateAsBase(); 
+    }
+
+    function applyFilters() {
+        const btn = document.querySelector('.btn-apply');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = 'Загрузка...';
+        btn.style.opacity = '0.9';
+        
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+            btn.style.opacity = '1';
+        }, 500);
+    }
+
+    window.onload = resetFilters;
+</script>
+
+</body>
+</html>

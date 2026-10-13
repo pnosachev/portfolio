@@ -1,0 +1,2679 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Дашборд Категорийного Менеджера — Бестселлеры</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- SheetJS (XLSX) для генерации эксель-отчета на клиенте -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg-canvas: #f1f5f9;
+      --bg-panel: #ffffff;
+      --text-main: #0f1e36;
+      --text-muted: #5f738c;
+      --text-light: #94a3b8;
+      
+      --color-primary: #005bff;
+      --color-primary-soft: #eaf1ff;
+      
+      --color-wb: #cb11ab;
+      --color-wb-soft: #fcf0fa;
+      --color-wb-border: #f3b5ea;
+      
+      --color-sm: #004b93;
+      --color-sm-soft: #edf5ff;
+      --color-sm-border: #b8d7ff;
+      
+      --color-ozon: #005bff;
+      
+      --color-success: #059669;
+      --color-danger: #dc2626;
+      --color-warning: #d97706;
+      --color-warning-soft: #fffbe6;
+      --color-warning-border: #fde68a;
+      
+      --border-color: #e2e8f0;
+      --border-radius-sm: 6px;
+      --border-radius-md: 10px;
+      --border-radius-lg: 12px;
+      
+      --shadow-sm: 0 1px 3px rgba(15, 30, 54, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 30, 54, 0.08);
+      --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Верхняя панель */
+    header.dashboard-header {
+      background: linear-gradient(135deg, #091e3e 0%, #112d59 100%);
+      color: #ffffff;
+      padding: 16px 28px;
+      box-shadow: 0 4px 20px rgba(0, 18, 46, 0.25);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-content {
+      max-width: 1780px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-badge {
+      background: linear-gradient(135deg, #0066ff, #0040a8);
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .header-title-text h1 {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: #ffffff;
+    }
+
+    .header-title-text p {
+      font-size: 12px;
+      color: #9cb5db;
+      font-weight: 500;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+    }
+
+    /* Рабочая область */
+    main.app-shell {
+      max-width: 1780px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      flex: 1;
+      width: 100%;
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 30px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+      user-select: none;
+    }
+
+    .tab-btn.active {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 91, 255, 0.25);
+    }
+
+    .tab-btn.disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Сетка страницы */
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Главная карточка */
+    .view-card {
+      background: var(--bg-panel);
+      border-radius: var(--border-radius-lg);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-card-toolbar {
+      padding: 16px 20px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .headline-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .platform-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .badge-wb {
+      background: var(--color-wb-soft);
+      color: var(--color-wb);
+      border: 1px solid var(--color-wb-border);
+    }
+
+    .badge-sm {
+      background: var(--color-sm-soft);
+      color: var(--color-sm);
+      border: 1px solid var(--color-sm-border);
+    }
+
+    .badge-ozon {
+      background: #e8f3ff;
+      color: #005bff;
+      border: 1px solid #b8daff;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .custom-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-main);
+    }
+
+    .custom-control input[type="checkbox"] {
+      accent-color: var(--color-primary);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    .view-mode-toggle {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .view-mode-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .view-mode-btn.active {
+      background: #ffffff;
+      color: var(--text-main);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Кнопка скачивания отчета (скрыта по умолчанию, показывается только в режиме Таблица) */
+    .btn-download-excel {
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none; /* Показывать только в таблице через JS */
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition);
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2);
+    }
+
+    .btn-download-excel:hover {
+      background: #047857;
+      box-shadow: 0 4px 10px rgba(5, 150, 105, 0.3);
+    }
+
+    .view-sub-toolbar {
+      padding: 10px 20px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+    }
+
+    .filter-label-hint {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-light);
+      text-transform: uppercase;
+    }
+
+    .view-content-body {
+      padding: 20px;
+      min-height: 560px;
+      background: var(--bg-canvas);
+    }
+
+    /* Подсказки Tooltip */
+    .tooltip-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 800;
+      color: #64748b;
+      cursor: help;
+      position: relative;
+      margin-left: 2px;
+      transition: var(--transition);
+      vertical-align: middle;
+    }
+
+    .tooltip-icon:hover {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #fff;
+    }
+
+    .tooltip-icon::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 135%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f1e36;
+      color: #fff;
+      padding: 9px 13px;
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.4;
+      border-radius: 6px;
+      width: 270px;
+      text-align: left;
+      white-space: normal;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      box-shadow: var(--shadow-md);
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    .tooltip-icon:hover::after {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    /* 1. Карточки */
+    .comparison-cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .comparison-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .comparison-row.single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .product-card-h {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-md);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      padding: 14px;
+      gap: 14px;
+      position: relative;
+      transition: var(--transition);
+      min-height: 195px;
+      width: 100%;
+    }
+
+    .product-card-h:hover {
+      box-shadow: var(--shadow-md);
+      border-color: #cbd5e1;
+    }
+
+    .product-card-h.border-wb { border-left: 5px solid var(--color-wb); }
+    .product-card-h.border-sm { border-left: 5px solid var(--color-sm); }
+    .product-card-h.border-ozon { border-left: 5px solid var(--color-ozon); }
+
+    .card-img-box {
+      width: 125px;
+      height: 165px;
+      border-radius: var(--border-radius-sm);
+      background: #ffffff;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #ffffff;
+    }
+
+    .card-info-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-rank-badge {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      font-size: 24px;
+      font-weight: 900;
+      color: #cbd5e1;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .card-meta-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .item-id {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-light);
+      font-family: monospace;
+    }
+
+    .badge-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: default;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    .badge-check.orig {
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+    }
+
+    .badge-check.doc {
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.35;
+      margin-bottom: 3px;
+      padding-right: 30px;
+    }
+
+    .card-title a {
+      color: #0f1e36;
+      text-decoration: none;
+    }
+
+    .card-title a:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
+
+    .card-brand-seller {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .card-brand-seller b {
+      color: var(--text-main);
+    }
+
+    .card-metrics-grid {
+      display: flex;
+      gap: 14px;
+      background: #f8fafc;
+      border: 1px solid #edf2f7;
+      padding: 6px 12px;
+      border-radius: var(--border-radius-sm);
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-light);
+    }
+
+    .metric-value {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-badge {
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .delta-positive { color: var(--color-success); }
+    .delta-negative { color: var(--color-danger); }
+    .delta-neutral { color: var(--text-light); }
+
+    .card-tags {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .tag-chip {
+      background: #edf4fe;
+      color: #2b5c9e;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .analog-carousel-h {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .carousel-nav-btn {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      width: 32px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+      transition: var(--transition);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .carousel-nav-btn:hover:not(:disabled) {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    .carousel-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .carousel-stage {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .carousel-stage-count {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .no-analog-card {
+      background: var(--color-warning-soft);
+      border: 1.5px dashed var(--color-warning-border);
+      border-radius: var(--border-radius-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      width: 100%;
+      height: 100%;
+      min-height: 195px;
+    }
+
+    .no-analog-icon {
+      font-size: 24px;
+      color: var(--color-warning);
+      margin-bottom: 6px;
+    }
+
+    .no-analog-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #92400e;
+      margin-bottom: 3px;
+    }
+
+    .no-analog-desc {
+      font-size: 11px;
+      color: #b45309;
+    }
+
+    /* Группированный вид */
+    .group-section {
+      margin-bottom: 28px;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .group-banner {
+      background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: var(--border-radius-sm);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .group-cards-scroller {
+      overflow-x: auto;
+      padding-bottom: 10px;
+    }
+
+    .group-cards-scroller::-webkit-scrollbar {
+      height: 7px;
+    }
+
+    .group-cards-scroller::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    .group-cards-track {
+      display: flex;
+      gap: 16px;
+      width: max-content;
+      align-items: stretch;
+    }
+
+    .group-column-unit {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 250px;
+      flex-shrink: 0;
+    }
+
+    .product-card-v {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: var(--transition);
+      height: 410px;
+      width: 100%;
+      flex-shrink: 0;
+    }
+
+    .product-card-v:hover {
+      box-shadow: var(--shadow-md);
+      border-color: #cbd5e1;
+    }
+
+    .product-card-v.border-wb { border-top: 4px solid var(--color-wb); }
+    .product-card-v.border-sm { border-top: 4px solid var(--color-sm); }
+    .product-card-v.border-ozon { border-top: 4px solid var(--color-ozon); }
+
+    .card-v-img-box {
+      width: 100%;
+      height: 160px;
+      background: #ffffff;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .card-v-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #ffffff;
+    }
+
+    .card-v-rank {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .card-v-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .card-v-title {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.3;
+      margin-bottom: 2px;
+      color: var(--text-main);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      height: 32px;
+    }
+
+    .card-v-title a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .card-v-title a:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
+
+    .card-v-brand {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-v-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f8fafc;
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #edf2f7;
+      margin-bottom: 6px;
+    }
+
+    .arrow-separator {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 1px 0;
+      user-select: none;
+    }
+
+    .analog-carousel-v {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .carousel-v-nav-btn {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 4px 0;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: var(--transition);
+      text-align: center;
+      width: 100%;
+    }
+
+    .carousel-v-nav-btn:hover:not(:disabled) {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    .carousel-v-nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    /* 3. Таблица */
+    .table-container {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-md);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .modern-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .modern-table thead tr:first-child th {
+      background: #f1f5f9;
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 11px 12px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .modern-table thead tr:nth-child(2) th {
+      background: #f8fafc;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .modern-table th.th-target {
+      background: #fdf2fb !important;
+      color: var(--color-wb) !important;
+      border-right: 2px solid var(--border-color);
+    }
+
+    .modern-table th.th-base {
+      background: #f0f7ff !important;
+      color: var(--color-sm) !important;
+    }
+
+    .modern-table tbody tr {
+      transition: var(--transition);
+    }
+
+    .modern-table tbody tr.row-target-primary {
+      border-top: 1.5px solid var(--border-color);
+    }
+
+    .modern-table tbody tr.row-analog-sub {
+      border-top: 1px solid #f1f5f9;
+    }
+
+    .modern-table tbody tr:hover {
+      background: #fbfdff;
+    }
+
+    .modern-table td {
+      padding: 8px 12px;
+      vertical-align: middle;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modern-table td.td-target-border {
+      border-right: 2px solid var(--border-color);
+    }
+
+    .table-rank {
+      font-weight: 800;
+      color: var(--text-muted);
+      width: 32px;
+      text-align: center;
+    }
+
+    .table-prod-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 280px;
+      max-width: 360px;
+      white-space: normal;
+    }
+
+    .table-prod-img {
+      width: 36px;
+      height: 44px;
+      border-radius: 4px;
+      object-fit: contain;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .table-prod-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      width: 100%;
+    }
+
+    .table-title-row {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 5px;
+      line-height: 1.3;
+    }
+
+    .table-title-row a {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-decoration: none;
+    }
+
+    .table-title-row a:hover {
+      color: var(--color-primary);
+      text-decoration: underline;
+    }
+
+    .table-prod-info span {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .table-group-header-row td {
+      background: #e2eaf5 !important;
+      color: #1e3a8a;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 9px 12px;
+      border-top: 2px solid var(--border-color);
+    }
+
+    .table-no-analog {
+      background: #fffbeb !important;
+      color: #92400e;
+      font-weight: 700;
+      font-size: 11.5px;
+      text-align: center;
+      border: 1px dashed #fde68a;
+      padding: 6px;
+      border-radius: 4px;
+    }
+
+    /* Боковая панель настроек */
+    .sidebar-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 85px;
+    }
+
+    .sidebar-header h3 {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--border-color);
+      margin: 0 -18px;
+    }
+
+    .filter-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-section-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .filter-section-title.accent-green { color: #059669; }
+    .filter-section-title.accent-red { color: #dc2626; }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .form-field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .custom-select {
+      width: 100%;
+      height: 36px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--border-radius-sm);
+      background-color: #f8fafc;
+      color: var(--text-main);
+      padding: 0 30px 0 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .custom-select:hover {
+      border-color: #94a3b8;
+      background-color: #ffffff;
+    }
+
+    .custom-select:focus {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(0, 91, 255, 0.15);
+      background-color: #ffffff;
+    }
+
+    .btn-reset-filters {
+      width: 100%;
+      height: 38px;
+      border: none;
+      border-radius: var(--border-radius-sm);
+      background: linear-gradient(135deg, #091e3e 0%, #17386d 100%);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-reset-filters:hover {
+      background: linear-gradient(135deg, #0f2b59 0%, #204b91 100%);
+      transform: translateY(-1px);
+    }
+
+    @media (max-width: 1280px) {
+      .dashboard-layout { grid-template-columns: 1fr; }
+      .sidebar-panel { position: static; }
+    }
+
+    @media (max-width: 800px) {
+      .comparison-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="dashboard-header">
+    <div class="header-content">
+      <div class="brand-title-wrap">
+        <div class="brand-logo-badge">КМ</div>
+        <div class="header-title-text">
+          <h1>Кросс-платформенный анализ категорий</h1>
+          <p>Дашборд Категорийного Менеджера (Сравнение маркетплейсов и сетей)</p>
+        </div>
+      </div>
+      <div class="stat-pill">
+        <span class="dot"></span>
+        <span>База: 2 000 SKU (Wildberries + Спортмастер)</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <nav class="tabs-bar">
+      <button class="tab-btn disabled" title="Вкладка доступна в сводном модуле">Ценовое позиционирование</button>
+      <button class="tab-btn disabled" title="Вкладка доступна в сводном модуле">Анализ брендов</button>
+      <button class="tab-btn disabled" title="Вкладка доступна в сводном модуле">Характеристики</button>
+      <button class="tab-btn active">Бестселлеры</button>
+    </nav>
+
+    <div class="dashboard-layout">
+      <section class="view-card">
+        
+        <div class="view-card-toolbar">
+          <div class="headline-wrap">
+            <h2 class="section-title" id="sectionHeaderTitle">Топ-10 SKU</h2>
+            <span class="platform-badge badge-wb" id="targetPlatformBadge">WB</span>
+            <span style="color: var(--text-light); font-weight: 800; font-size: 13px;">vs</span>
+            <span class="platform-badge badge-sm" id="basePlatformBadge">SM</span>
+          </div>
+
+          <div class="toolbar-actions">
+            <!-- Кнопка Скачать отчет (отображается только в режиме Таблица) -->
+            <button class="btn-download-excel" id="btnDownloadExcel" title="Скачать отчет в формате Excel">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Скачать отчет
+            </button>
+
+            <label class="custom-control">
+              <input type="checkbox" id="showAnalogToggle" checked>
+              <span id="showAnalogLabelText">Показать аналог SM</span>
+            </label>
+
+            <div class="view-mode-toggle">
+              <button class="view-mode-btn" id="btnViewTable" data-view="table">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+                Таблица
+              </button>
+              <button class="view-mode-btn active" id="btnViewCards" data-view="cards">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Карточки
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="view-sub-toolbar">
+          <span class="filter-label-hint">Фильтры WB:</span>
+          <label class="custom-control">
+            <input type="checkbox" id="filterOrigToggle">
+            <span>Только Оригинал (WB)</span>
+            <span class="tooltip-icon" data-tooltip="Оригинальный товар&#10;Маркетплейс сообщил, что продавец предоставил необходимые документы и подтвердил, что товар подлинный">?</span>
+          </label>
+          <label class="custom-control">
+            <input type="checkbox" id="filterDocToggle">
+            <span>Только Проверенные документы (WB)</span>
+            <span class="tooltip-icon" data-tooltip="Документы проверены&#10;Маркетплейс сообщил, что Продавец прислал документы, которые подтверждают безопасность товара">?</span>
+          </label>
+        </div>
+
+        <div class="view-content-body" id="renderStage">
+          <!-- Рендерится динамически через JS -->
+        </div>
+
+      </section>
+
+      <!-- Боковая панель настроек -->
+      <aside class="sidebar-panel">
+        <div class="sidebar-header">
+          <h3>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            Настройки
+          </h3>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="filter-section">
+          <h4 class="filter-section-title accent-green">Метрика графиков</h4>
+          <div class="form-field">
+            <select class="custom-select" id="metricSelector">
+              <option value="Sales_rub" selected>Оборот (₽)</option>
+              <option value="Sales_pcs">Продажи (шт)</option>
+              <option value="Sales_delta_rub">Дельта оборота (%)</option>
+              <option value="Sales_delta_pcs">Дельта продаж (%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="filter-section">
+          <h4 class="filter-section-title">Сравнения</h4>
+          
+          <div class="form-field">
+            <label>Сравнимая (анализируемая)</label>
+            <select class="custom-select" id="platformTargetSelector">
+              <option value="WB" selected>WB (Wildberries)</option>
+              <option value="SM">SM (Спортмастер)</option>
+              <option value="Ozon">Ozon</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Базовая (для аналогов)</label>
+            <select class="custom-select" id="platformBaseSelector">
+              <option value="SM" selected>SM (Спортмастер)</option>
+              <option value="WB">WB (Wildberries)</option>
+              <option value="Ozon">Ozon</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="filter-section">
+          <h4 class="filter-section-title accent-red">Группировка</h4>
+          <div class="form-field">
+            <select class="custom-select" id="slicerSelector">
+              <option value="none" selected>Нет (Общий рейтинг)</option>
+              <option value="Season">Season (Сезон)</option>
+              <option value="Gender">Gender (Пол)</option>
+              <option value="Color">Color (Цвет)</option>
+              <option value="Shoe_type">Shoe_type (Тип обуви)</option>
+              <option value="Upper_material">Upper_material (Материал верха)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="filter-section">
+          <h4 class="filter-section-title">Фильтры</h4>
+
+          <div class="form-field">
+            <label>Пол (Gender)</label>
+            <select class="custom-select dim-filter" data-col="Gender" id="filterGender">
+              <option value="Все">Все</option>
+              <option value="женский">женский</option>
+              <option value="мужской">мужской</option>
+              <option value="унисекс">унисекс</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Сезон (Season)</label>
+            <select class="custom-select dim-filter" data-col="Season" id="filterSeason">
+              <option value="Все">Все</option>
+              <option value="демисезон">демисезон</option>
+              <option value="лето">лето</option>
+              <option value="зима">зима</option>
+              <option value="всесезонный">всесезонный</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Цвет (Color)</label>
+            <select class="custom-select dim-filter" data-col="Color" id="filterColor">
+              <option value="Все">Все</option>
+              <option value="белый">белый</option>
+              <option value="черный">черный</option>
+              <option value="бежевый">бежевый</option>
+              <option value="серый">серый</option>
+              <option value="синий">синий</option>
+              <option value="розовый">розовый</option>
+              <option value="коричневый">коричневый</option>
+              <option value="разноцветный">разноцветный</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Тип обуви (Shoe_type)</label>
+            <select class="custom-select dim-filter" data-col="Shoe_type" id="filterShoeType">
+              <option value="Все">Все</option>
+              <option value="Кроссовки">Кроссовки</option>
+              <option value="Кеды">Кеды</option>
+              <option value="Слипоны">Слипоны</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label>Материал верха</label>
+            <select class="custom-select dim-filter" data-col="Upper_material" id="filterMaterial">
+              <option value="Все">Все</option>
+              <option value="текстиль">текстиль</option>
+              <option value="натуральная кожа">натуральная кожа</option>
+              <option value="искусственная кожа">искусственная кожа</option>
+              <option value="замша">замша</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn-reset-filters" id="btnResetFilters" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Сбросить настройки
+        </button>
+
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    /* ==========================================================
+       БАЗА ДАННЫХ SKU С ПРЯМЫМИ ССЫЛКАМИ И CDN-ФОТО
+       ========================================================== */
+    const COLS = ['id', 'Platform', 'Model_name', 'url', 'image_url', 'Brand', 'Seller', 'Price', 'Sales_rub', 'Sales_pcs', 'Sales_delta_rub', 'Sales_delta_pcs', 'Gender', 'Season', 'Color', 'Shoe_type', 'Upper_material', 'original', 'doc_check'];
+
+    const RAW_ROWS = [
+      ["300216840", "WB", "Кроссовки белые спортивные", "https://www.wildberries.ru/catalog/300216840/detail.aspx", "https://basket-18.wbbasket.ru/vol3002/part300216/300216840/images/c246x328/1.webp", "swane", "ООО Бесский", 1320.0, 20578150.2, 15589.51, 0.23, 0.125, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["462009186", "WB", "кроссовки женские", "https://www.wildberries.ru/catalog/462009186/detail.aspx", "https://basket-26.wbbasket.ru/vol4620/part462009/462009186/images/c246x328/1.webp", "", "ИП Азизов", 2268.85, 20477534.58, 9025.53, 0.31, 0.1687, "женский", "лето", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "Нет", "Да"],
+      ["220742549", "WB", "Кроссовки демисезонные белые спортивные на платформе", "https://www.wildberries.ru/catalog/220742549/detail.aspx", "https://basket-15.wbbasket.ru/vol2207/part220742/220742549/images/c246x328/1.webp", "Paolo Richi", "ООО Коста", 1227.77, 20443581.17, 16651.0, 0.13, -0.0235, "унисекс", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["418325199", "WB", "Кроссовки мужские и женские GEL NYC", "https://www.wildberries.ru/catalog/418325199/detail.aspx", "https://basket-24.wbbasket.ru/vol4183/part418325/418325199/images/c246x328/1.webp", "", "ИП Магомедов Б Р", 2816.15, 17158182.48, 6092.77, 0.19, 0.0241, "мужской", "лето", "бежевый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "Нет", "Да"],
+      ["196834260", "WB", "Текстильные кроссовки слипоны на толстой подошве", "https://www.wildberries.ru/catalog/196834260/detail.aspx", "https://basket-13.wbbasket.ru/vol1968/part196834/196834260/images/c246x328/1.webp", "Obba", "ООО Лебартово", 2670.85, 15956606.52, 5974.36, 0.31, 0.1687, "женский", "лето", "черный", "Слипоны", "натуральный текстиль (хлопок/лен/канвас)", "Да", "Да"],
+      ["399123680", "WB", "Белые кроссовки", "https://www.wildberries.ru/catalog/399123680/detail.aspx", "https://basket-23.wbbasket.ru/vol3991/part399123/399123680/images/c246x328/1.webp", "Bi&Ki", "ООО Бики", 1220.85, 13915857.61, 11398.53, 0.37, 0.2125, "неизвестно", "всесезонный", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["727108630", "WB", "Кроссовки кеды Летние Gel NYC асикс волейбольные", "https://www.wildberries.ru/catalog/727108630/detail.aspx", "https://basket-34.wbbasket.ru/vol7271/part727108/727108630/images/c246x328/1.webp", "ASICS", "ИП Табаров Х Ф", 3076.69, 13903505.53, 4518.98, 0.36, 0.2889, "мужской", "лето", "бежевый", "Кроссовки", "сетка (перфорированный текстиль)", "Нет", "Да"],
+      ["152540730", "WB", "Кроссовки спортивные на платформе", "https://www.wildberries.ru/catalog/152540730/detail.aspx", "https://basket-10.wbbasket.ru/vol1525/part152540/152540730/images/c246x328/1.webp", "JOYCITY", "ИП Тан Л", 1437.25, 13582723.54, 9450.49, 0.4, 0.3617, "унисекс", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["196834270", "WB", "Тканевые кроссовки слипоны на высокой платформе", "https://www.wildberries.ru/catalog/196834270/detail.aspx", "https://basket-13.wbbasket.ru/vol1968/part196834/196834270/images/c246x328/1.webp", "Obba", "ООО Лебартово", 2447.31, 13574036.67, 5546.52, 0.31, 0.2159, "женский", "лето", "белый", "Слипоны", "натуральный текстиль (хлопок/лен/канвас)", "Да", "Да"],
+      ["235877630", "WB", "Кроссовки белые летние дышащие спортивные", "https://www.wildberries.ru/catalog/235877630/detail.aspx", "https://basket-15.wbbasket.ru/vol2358/part235877/235877630/images/c246x328/1.webp", "MAVCONSEC", "ООО Нисси", 2251.69, 13409678.54, 5955.38, 0.24, 0.0732, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["327329636", "WB", "Кроссовки демисезонные черные спортивные на платформе", "https://www.wildberries.ru/catalog/327329636/detail.aspx", "https://basket-20.wbbasket.ru/vol3273/part327329/327329636/images/c246x328/1.webp", "GIMME-U", "АО РПТ", 2254.38, 12884604.01, 5715.35, 0.32, 0.1605, "женский", "демисезон", "черный", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["265695363", "WB", "Кроссовки спортивные женские летние.", "https://www.wildberries.ru/catalog/265695363/detail.aspx", "https://basket-17.wbbasket.ru/vol2656/part265695/265695363/images/c246x328/1.webp", "Кроссовки женские", "ИП Сабуров Д С", 2270.23, 12507150.75, 5509.2, 0.34, 0.2979, "женский", "демисезон", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "Нет", "Нет"],
+      ["335126501", "WB", "Кроссовки женские летние", "https://www.wildberries.ru/catalog/335126501/detail.aspx", "https://basket-20.wbbasket.ru/vol3351/part335126/335126501/images/c246x328/1.webp", "zaza обувь", "ИП Мурватов З К", 2249.54, 12428416.05, 5524.87, 0.25, 0.1758, "унисекс", "лето", "белый", "Кроссовки", "натуральная кожа", "Нет", "Нет"],
+      ["470955602", "WB", "кроссовки розовые", "https://www.wildberries.ru/catalog/470955602/detail.aspx", "https://basket-26.wbbasket.ru/vol4709/part470955/470955602/images/c246x328/1.webp", "CKN", "ООО Кросс-Трейд", 1748.54, 11705465.54, 6694.43, 0.21, 0.1505, "женский", "демисезон", "розовый", "Кроссовки", "сетка (перфорированный текстиль)", "Нет", "Да"],
+      ["289989234", "WB", "Дышащие текстильные кроссовки для фитнеса и зала", "https://www.wildberries.ru/catalog/289989234/detail.aspx", "https://basket-18.wbbasket.ru/vol2899/part289989/289989234/images/c246x328/1.webp", "X-Plode", "ООО Мптрэйд", 1816.08, 11530638.14, 6349.2, 0.4, 0.2941, "женский", "всесезонный", "белый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "Да", "Да"],
+      ["704605561", "WB", "Кроссовки кеды Летние Gel-Kahana 8 асикс волейбольные", "https://www.wildberries.ru/catalog/704605561/detail.aspx", "https://basket-33.wbbasket.ru/vol7046/part704605/704605561/images/c246x328/1.webp", "ASICS", "ИП Табаров Х Ф", 2906.92, 11342952.35, 3902.05, 0.31, 0.2418, "мужской", "лето", "бежевый", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["819820741", "WB", "Кроссовки женские Коричневые SAMBA", "https://www.wildberries.ru/catalog/819820741/detail.aspx", "https://basket-37.wbbasket.ru/vol8198/part819820/819820741/images/c246x328/1.webp", "GOOD INTENTION", "ИП Сияков", 2449.23, 11337210.16, 4628.89, 0.31, 0.2737, "женский", "лето", "коричневый", "Кроссовки", "искусственная замша", "Нет", "Нет"],
+      ["343234376", "WB", "Кроссовки Air Force 1 White форсы белые кеды", "https://www.wildberries.ru/catalog/343234376/detail.aspx", "https://basket-20.wbbasket.ru/vol3432/part343234/343234376/images/c246x328/1.webp", "Nike", "ИП Махмадзода М Д", 2902.0, 11303691.53, 3895.14, 0.21, 0.1596, "унисекс", "всесезонный", "белый", "Кроссовки", "натуральная кожа", "Нет", "Нет"],
+      ["237760517", "WB", "Кроссовки демисезонные спортивные", "https://www.wildberries.ru/catalog/237760517/detail.aspx", "https://basket-15.wbbasket.ru/vol2377/part237760/237760517/images/c246x328/1.webp", "Naked Diamond", "ООО Коста Трейд", 2509.54, 11287766.28, 4497.95, 0.2, 0.1304, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["212539827", "WB", "Кроссовки легкие спортивные летние", "https://www.wildberries.ru/catalog/212539827/detail.aspx", "https://basket-14.wbbasket.ru/vol2125/part212539/212539827/images/c246x328/1.webp", "SP", "SP", 2782.46, 11226340.16, 4034.68, 0.11, 0.0111, "унисекс", "всесезонный", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "Нет", "Да"],
+      ["446636133", "WB", "Кроссовки женские на платформе", "https://www.wildberries.ru/catalog/446636133/detail.aspx", "https://basket-25.wbbasket.ru/vol4466/part446636/446636133/images/c246x328/1.webp", "CANDY KROSS", "Candy Kross", 2333.15, 11153525.51, 4780.45, 0.31, 0.1375, "женский", "демисезон", "черный", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["460279517", "WB", "кроссовки женские Air Force 1 летние", "https://www.wildberries.ru/catalog/460279517/detail.aspx", "https://basket-26.wbbasket.ru/vol4602/part460279/460279517/images/c246x328/1.webp", "", "ИП Назаров Х К", 2062.38, 11076292.34, 5370.62, 0.31, 0.1977, "женский", "лето", "белый", "Кроссовки", "натуральная кожа", "Нет", "Нет"],
+      ["241468031", "WB", "Кроссовки женские светлые", "https://www.wildberries.ru/catalog/241468031/detail.aspx", "https://basket-16.wbbasket.ru/vol2414/part241468/241468031/images/c246x328/1.webp", "O`SHADE", "ИП Сысоева Ольга", 1855.15, 11051776.03, 5957.34, 0.21, 0.1222, "женский", "лето", "белый", "Кроссовки", "искусственная кожа", "Да", "Нет"],
+      ["309465444", "WB", "кроссовки мужские reebok спортивные", "https://www.wildberries.ru/catalog/309465444/detail.aspx", "https://basket-19.wbbasket.ru/vol3094/part309465/309465444/images/c246x328/1.webp", "", "ИП Сидиков М М", 2808.92, 10949540.46, 3898.13, 0.36, 0.3263, "мужской", "всесезонный", "серый", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["188496373", "WB", "Кроссовки летние на платформе дышащие белые", "https://www.wildberries.ru/catalog/188496373/detail.aspx", "https://basket-12.wbbasket.ru/vol1884/part188496/188496373/images/c246x328/1.webp", "BAASPLOA", "ООО Хэппи", 5599.15, 10797791.18, 1928.47, 0.18, 0.0889, "женский", "лето", "белый", "Кроссовки", "искусственная кожа", "Да", "Нет"],
+      ["482874153", "WB", "Кроссовки Air Force 1 форсы", "https://www.wildberries.ru/catalog/482874153/detail.aspx", "https://basket-26.wbbasket.ru/vol4828/part482874/482874153/images/c246x328/1.webp", "Nike", "ИП Давлатов Н И", 2203.08, 10703747.74, 4858.54, 0.35, 0.2697, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["460576636", "WB", "Кроссовки Asics Gel Kahana 8", "https://www.wildberries.ru/catalog/460576636/detail.aspx", "https://basket-26.wbbasket.ru/vol4605/part460576/460576636/images/c246x328/1.webp", "ASICS / Кроссовки", "ИП", 2834.0, 10621739.44, 3747.97, 0.12, 0.033, "женский", "всесезонный", "бежевый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["355045313", "WB", "Кроссовки детские весна лето демисезон", "https://www.wildberries.ru/catalog/355045313/detail.aspx", "https://basket-21.wbbasket.ru/vol3550/part355045/355045313/images/c246x328/1.webp", "COSMO Fashion", "ИП Ильенко", 1797.85, 10483522.45, 5831.16, 0.35, 0.2529, "унисекс", "демисезон", "бежевый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["405659738", "WB", "Кроссовки летние", "https://www.wildberries.ru/catalog/405659738/detail.aspx", "https://basket-23.wbbasket.ru/vol4056/part405659/405659738/images/c246x328/1.webp", "EBBO", "ИП Баротов З Б", 2842.69, 10473409.56, 3684.33, 0.19, 0.0357, "мужской", "лето", "белый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["158226051", "WB", "Кроссовки M2K Tekno", "https://www.wildberries.ru/catalog/158226051/detail.aspx", "https://basket-10.wbbasket.ru/vol1582/part158226/158226051/images/c246x328/1.webp", "F.N.Store", "ИП Карчиев К С", 3122.62, 10421875.53, 3337.55, 0.38, 0.2706, "унисекс", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["233113025", "WB", "Кроссовки АСИКС Gel-Kahana 8", "https://www.wildberries.ru/catalog/233113025/detail.aspx", "https://basket-15.wbbasket.ru/vol2331/part233113/233113025/images/c246x328/1.webp", "ASICS", "ИП Рахмонов Н А", 4019.85, 10418599.19, 2591.79, 0.25, 0.1667, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["592995558", "WB", "Кроссовки женские летние спортивные коричневые", "https://www.wildberries.ru/catalog/592995558/detail.aspx", "https://basket-30.wbbasket.ru/vol5929/part592995/592995558/images/c246x328/1.webp", "JOYCITY", "ООО Тайконг", 3487.54, 10250886.26, 2939.29, 0.1, -0.0714, "женский", "демисезон", "коричневый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["842149446", "WB", "Кроссовки 180 sk8 tones кеды", "https://www.wildberries.ru/catalog/842149446/detail.aspx", "https://basket-38.wbbasket.ru/vol8421/part842149/842149446/images/c246x328/1.webp", "puma", "Big Super Sneakers", 3118.85, 10183160.84, 3265.04, 0.4, 0.3548, "женский", "демисезон", "белый", "Кроссовки", "натуральная замша", "Нет", "Да"],
+      ["777932494", "WB", "Кроссовки кеды весна dunk спортивные розовые", "https://www.wildberries.ru/catalog/777932494/detail.aspx", "https://basket-36.wbbasket.ru/vol7779/part777932/777932494/images/c246x328/1.webp", "", "St.tropez", 2808.46, 10180995.26, 3625.11, 0.23, 0.172, "женский", "лето", "розовый", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["150167847", "WB", "Кроссовки M2K Tekno", "https://www.wildberries.ru/catalog/150167847/detail.aspx", "https://basket-10.wbbasket.ru/vol1501/part150167/150167847/images/c246x328/1.webp", "F.N.Store", "ИП Карчиев К С", 3122.62, 10160302.05, 3253.78, 0.36, 0.2381, "унисекс", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["704595589", "WB", "Кроссовки кеды Летние Gel-Kahana 8 асикс волейбольные черные", "https://www.wildberries.ru/catalog/704595589/detail.aspx", "https://basket-33.wbbasket.ru/vol7045/part704595/704595589/images/c246x328/1.webp", "ASICS", "ИП Табаров Х Ф", 2901.77, 10150360.45, 3497.99, 0.37, 0.3077, "мужской", "лето", "черный", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["374586483", "WB", "Кроссовки серые 180 sk8 tones", "https://www.wildberries.ru/catalog/374586483/detail.aspx", "https://basket-22.wbbasket.ru/vol3745/part374586/374586483/images/c246x328/1.webp", "Big Sneaker Store", "Big Super Sneakers", 3097.23, 10142579.27, 3274.73, 0.17, 0.046, "женский", "всесезонный", "серый", "Кроссовки", "натуральная замша", "Нет", "Нет"],
+      ["210692346", "WB", "Кроссовки Asics GEL-NYC", "https://www.wildberries.ru/catalog/210692346/detail.aspx", "https://basket-14.wbbasket.ru/vol2106/part210692/210692346/images/c246x328/1.webp", "Trendy Feet", "Trendy Feet", 3595.23, 10067326.75, 2800.19, 0.23, 0.061, "мужской", "всесезонный", "белый", "Кроссовки", "натуральная замша", "Нет", "Нет"],
+      ["704605560", "WB", "Кроссовки кеды Летние Gel-Kahana 8 асикс волейбольные", "https://www.wildberries.ru/catalog/704605560/detail.aspx", "https://basket-33.wbbasket.ru/vol7046/part704605/704605560/images/c246x328/1.webp", "ASICS", "ИП Табаров Х Ф", 2901.77, 10005976.79, 3448.23, 0.27, 0.2316, "мужской", "лето", "серый", "Кроссовки", "натуральная кожа", "Нет", "Да"],
+      ["232591314", "WB", "Кроссовки детские весна лето демисезон", "https://www.wildberries.ru/catalog/232591314/detail.aspx", "https://basket-15.wbbasket.ru/vol2325/part232591/232591314/images/c246x328/1.webp", "COSMO Fashion", "ИП Ильенко", 1801.62, 9985938.64, 5542.77, 0.23, 0.172, "унисекс", "демисезон", "серый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["445931511", "WB", "Кроссовки высокие ботинки осень весна детские", "https://www.wildberries.ru/catalog/445931511/detail.aspx", "https://basket-25.wbbasket.ru/vol4459/part445931/445931511/images/c246x328/1.webp", "COSMO Fashion", "ИП Ильенко", 1795.08, 9936283.36, 5535.3, 0.39, 0.2469, "унисекс", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["234242144", "WB", "Кроссовки белые спортивные", "https://www.wildberries.ru/catalog/234242144/detail.aspx", "https://basket-15.wbbasket.ru/vol2342/part234242/234242144/images/c246x328/1.webp", "SUCCHO Кроссовки", "ИП Хуан Ц", 1916.54, 9925603.93, 5178.92, 0.29, 0.1932, "женский", "лето", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["479521921", "WB", "Кроссовки женские белые на платформе демисезонные", "https://www.wildberries.ru/catalog/479521921/detail.aspx", "https://basket-26.wbbasket.ru/vol4795/part479521/479521921/images/c246x328/1.webp", "Beau Today", "ООО Беау Интернейшнл", 10112.38, 9469818.4, 936.46, 0.16, 0.0, "женский", "демисезон", "бежевый", "Кроссовки", "искусственная кожа", "Нет", "Да"],
+      ["744379787", "WB", "Кроссовки Air Force 1 форсы коричневые кеды летние дышащие", "https://www.wildberries.ru/catalog/744379787/detail.aspx", "https://basket-35.wbbasket.ru/vol7443/part744379/744379787/images/c246x328/1.webp", "For Life Style", "ИП Хоркашов З С", 2408.92, 9431340.94, 3915.17, 0.27, 0.131, "женский", "лето", "коричневый", "Кроссовки", "искусственная замша", "Нет", "Нет"],
+      ["398389602", "WB", "Демисезонные кроссовки с автоматической шнуровкой", "https://www.wildberries.ru/catalog/398389602/detail.aspx", "https://basket-23.wbbasket.ru/vol3983/part398389/398389602/images/c246x328/1.webp", "X-Plode", "ООО Мптрэйд", 3803.08, 9343031.04, 2456.7, 0.33, 0.2024, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "Да", "Да"],
+      ["306650333", "WB", "Кроссовки спортивные подростковые на физкультуру", "https://www.wildberries.ru/catalog/306650333/detail.aspx", "https://basket-19.wbbasket.ru/vol3066/part306650/306650333/images/c246x328/1.webp", "Shuzzi", "ООО Мптрэйд", 1908.23, 9270124.83, 4857.97, 0.33, 0.2299, "неизвестно", "неизвестно", "неизвестно", "Кроссовки", "неизвестно", "Да", "Да"],
+      ["317300033", "WB", "Кроссовки спортивные на платформе", "https://www.wildberries.ru/catalog/317300033/detail.aspx", "https://basket-19.wbbasket.ru/vol3173/part317300/317300033/images/c246x328/1.webp", "CANDY KROSS", "Candy Kross", 2256.92, 9236869.92, 4092.68, 0.16, 0.0233, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["152272886", "WB", "Кроссовки демисезонные из натуральной кожи", "https://www.wildberries.ru/catalog/152272886/detail.aspx", "https://basket-10.wbbasket.ru/vol1522/part152272/152272886/images/c246x328/1.webp", "IERDI", "ИП Казиахмедов Д С", 4317.69, 9216819.45, 2134.66, 0.39, 0.2469, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "Да", "Нет"],
+      ["322420930", "WB", "Кроссовки белые летние дышащие", "https://www.wildberries.ru/catalog/322420930/detail.aspx", "https://basket-19.wbbasket.ru/vol3224/part322420/322420930/images/c246x328/1.webp", "MAVCONSEC", "ООО Нисси", 2315.08, 9213512.54, 3979.79, 0.14, 0.0549, "женский", "демисезон", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "Да", "Да"],
+      ["801109583", "WB", "кроссовки", "https://www.wildberries.ru/catalog/801109583/detail.aspx", "https://basket-37.wbbasket.ru/vol8011/part801109/801109583/images/c246x328/1.webp", "BRUNO ALVES", "Bruno Alves", 3248.15, 9019011.76, 2776.66, 0.3, 0.1566, "мужской", "лето", "серый", "Кроссовки", "искусственная замша", "Нет", "Нет"],
+      ["317292288", "WB", "Кроссовки спортивные на платформе", "https://www.wildberries.ru/catalog/317292288/detail.aspx", "https://basket-19.wbbasket.ru/vol3172/part317292/317292288/images/c246x328/1.webp", "CANDY KROSS", "Candy Kross", 2254.69, 9018059.97, 3999.69, 0.19, 0.1, "женский", "демисезон", "черный", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["741554229", "WB", "Кроссовки кеды женские летние дышащие", "https://www.wildberries.ru/catalog/741554229/detail.aspx", "https://basket-35.wbbasket.ru/vol7415/part741554/741554229/images/c246x328/1.webp", "Truth", "Худойдодов.з.а", 2600.92, 9012450.15, 3465.1, 0.32, 0.2766, "унисекс", "демисезон", "бежевый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["62875600", "WB", "Кроссовки женские замшевые", "https://www.wildberries.ru/catalog/62875600/detail.aspx", "https://basket-04.wbbasket.ru/vol628/part62875/62875600/images/c246x328/1.webp", "Strobbs", "ООО Строббс", 5042.85, 8890370.72, 1762.97, 0.24, 0.0843, "женский", "всесезонный", "бежевый", "Кроссовки", "натуральная замша", "Да", "Да"],
+      ["259526376", "WB", "Кроссовки", "https://www.wildberries.ru/catalog/259526376/detail.aspx", "https://basket-16.wbbasket.ru/vol2595/part259526/259526376/images/c246x328/1.webp", "Bi&Ki", "ООО Бики", 1220.85, 8851365.5, 7250.19, 0.33, 0.2796, "неизвестно", "всесезонный", "белый", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["391569832", "WB", "Спортивные кроссовки текстильные для фитнеса и зала", "https://www.wildberries.ru/catalog/391569832/detail.aspx", "https://basket-22.wbbasket.ru/vol3915/part391569/391569832/images/c246x328/1.webp", "X-Plode", "ООО Мптрэйд", 1576.15, 8798508.69, 5582.27, 0.24, 0.1264, "женский", "демисезон", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "Да", "Да"],
+      ["429156400", "WB", "Кроссовки женские", "https://www.wildberries.ru/catalog/429156400/detail.aspx", "https://basket-24.wbbasket.ru/vol4291/part429156/429156400/images/c246x328/1.webp", "", "Fatima", 2081.0, 8791360.96, 4224.58, 0.22, 0.093, "женский", "демисезон", "коричневый", "Кроссовки", "искусственная кожа", "Нет", "Нет"],
+      ["322420926", "WB", "Кроссовки летние дышащие спортивные", "https://www.wildberries.ru/catalog/322420926/detail.aspx", "https://basket-19.wbbasket.ru/vol3224/part322420/322420926/images/c246x328/1.webp", "MAVCONSEC", "ООО Нисси", 2316.46, 8755055.51, 3779.5, 0.4, 0.2771, "женский", "демисезон", "серебряный", "Кроссовки", "искусственная кожа", "Да", "Да"],
+      ["273612086", "WB", "Массивные кроссовки на высокой платформе", "https://www.wildberries.ru/catalog/273612086/detail.aspx", "https://basket-17.wbbasket.ru/vol2736/part273612/273612086/images/c246x328/1.webp", "X-Plode", "ООО Мптрэйд", 2445.31, 8725964.04, 3568.45, 0.18, -0.0123, "женский", "демисезон", "белый", "Кроссовки", "натуральная кожа", "Да", "Да"],
+      ["327435971", "WB", "Кроссовки Asics GEL-NYC", "https://www.wildberries.ru/catalog/327435971/detail.aspx", "https://basket-20.wbbasket.ru/vol3274/part327435/327435971/images/c246x328/1.webp", "Trendy Feet", "Trendy Feet", 3456.15, 8660578.72, 2505.84, 0.13, 0.0745, "мужской", "всесезонный", "серый", "Кроссовки", "натуральная замша", "Нет", "Нет"],
+      ["438990584", "WB", "Кроссовки летние белые спортивные из кожи для бега дышащие", "https://www.wildberries.ru/catalog/438990584/detail.aspx", "https://basket-25.wbbasket.ru/vol4389/part438990/438990584/images/c246x328/1.webp", "BAASPLOA", "ООО Хэппи", 5370.77, 8658638.51, 1612.18, 0.12, -0.0732, "женский", "лето", "белый", "Кроссовки", "натуральная кожа", "Да", "Да"],
+
+      // --- Спортмастер (SM) с реальными product url и CDN-фотографиями ---
+      ["26022450299", "SM", "Кроссовки мужские PUMA St Runner V3 L", "https://www.sportmaster.ru/product/26022450299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/590/512_512_56da/70397300299.jpg", "puma", "Sportmaster", 6056.51, 120839855.68, 19952.06, 0.23, 0.1444, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["30298380299", "SM", "Кроссовки мужские FILA Escape", "https://www.sportmaster.ru/product/30298380299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f1a/512_512_af64/110819780299.jpg", "fila", "Sportmaster", 4865.3, 85463796.02, 17566.0, 0.12, -0.0864, "мужской", "демисезон", "зеленый", "Кроссовки", "полиэстер", "-", "-"],
+      ["33581320299", "SM", "Кроссовки PUMA Skyrocket Lite 2", "https://www.sportmaster.ru/product/33581320299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/853/512_512_7ab1/163139230299.jpg", "puma", "Sportmaster", 5618.11, 78600482.76, 13990.56, 0.16, -0.05, "унисекс", "лето", "черный", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["36415430299", "SM", "Кроссовки мужские PUMA St Runner V4 Sl", "https://www.sportmaster.ru/product/36415430299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ee4/512_512_119a/178683870299.jpg", "puma", "Sportmaster", 5580.19, 78044163.71, 13985.94, 0.37, 0.3152, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36412950299", "SM", "Кроссовки мужские PUMA Trinity 2 Lt", "https://www.sportmaster.ru/product/36412950299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/dcd/512_512_4ff5/173794950299.jpg", "puma", "Sportmaster", 6293.0, 72620345.26, 11539.86, 0.37, 0.3298, "мужской", "демисезон", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32626310299", "SM", "Кроссовки мужские Kappa Authentic Run Txt", "https://www.sportmaster.ru/product/32626310299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ee5/512_512_d7cf/192055310299.jpg", "kappa", "Sportmaster", 5102.87, 68907171.5, 13503.62, 0.38, 0.2791, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["32372710299", "SM", "Кроссовки женские PUMA Skyrocket Lite Alt", "https://www.sportmaster.ru/product/32372710299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/c82/512_512_61d9/133346600299.jpg", "puma", "Sportmaster", 5389.43, 68872957.99, 12779.26, 0.36, 0.3043, "женский", "лето", "белый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["32367000299", "SM", "Кроссовки мужские PUMA St Miler", "https://www.sportmaster.ru/product/32367000299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/851/512_512_a769/140484400299.jpg", "puma", "Sportmaster", 6321.91, 67850472.65, 10732.59, 0.19, 0.069, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37237250299", "SM", "Кроссовки женские Kappa Authentic Run 4.0 Mesh", "https://www.sportmaster.ru/product/37237250299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/b3c/512_512_667e/175772910299.jpg", "kappa", "Sportmaster", 5070.31, 64483508.84, 12717.87, 0.15, -0.0241, "женский", "лето", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["36414740299", "SM", "Кроссовки мужские PUMA Softride Cosmic Lt", "https://www.sportmaster.ru/product/36414740299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/a9a/512_512_b55c/185051360299.jpg", "puma", "Sportmaster", 4815.11, 62798588.39, 13041.99, 0.4, 0.2593, "мужской", "лето", "черный", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["36411650299", "SM", "Кроссовки мужские PUMA Pulse Pro", "https://www.sportmaster.ru/product/36411650299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/9fa/512_512_576a/173794940299.jpg", "puma", "Sportmaster", 7499.26, 59510490.71, 7935.52, 0.13, -0.0875, "мужской", "лето", "белый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["33564820299", "SM", "Кроссовки мужские PUMA X-Ray 3 Sd", "https://www.sportmaster.ru/product/33564820299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/eac/512_512_517e/157022780299.jpg", "puma", "Sportmaster", 7505.77, 59085452.39, 7872.01, 0.23, 0.1895, "мужской", "демисезон", "хаки", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["32448530299", "SM", "Кроссовки мужские Demix Magus Tr 2", "https://www.sportmaster.ru/product/32448530299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/589/512_512_8fe7/143853750299.jpg", "demix", "Sportmaster", 3017.87, 57966851.44, 19207.9, 0.33, 0.2299, "мужской", "всесезонный", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37211700299", "SM", "Кроссовки мужские FILA Sp Base 4.0 Mesh", "https://www.sportmaster.ru/product/37211700299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/58a/512_512_f4fd/177334970299.jpg", "fila", "Sportmaster", 4290.55, 57085598.81, 13304.95, 0.14, 0.0947, "мужской", "лето", "хаки", "Кроссовки", "полиэстер", "-", "-"],
+      ["37209660299", "SM", "Кроссовки мужские Demix Magus Tr 2", "https://www.sportmaster.ru/product/37209660299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/a16/512_512_2755/173578990299.jpg", "demix", "Sportmaster", 2916.46, 55362848.07, 18982.86, 0.13, 0.0745, "мужской", "лето", "серый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37203210299", "SM", "Кроссовки женские Kappa Selecto 4.0", "https://www.sportmaster.ru/product/37203210299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/d73/512_512_d0f6/176073220299.jpg", "kappa", "Sportmaster", 4635.21, 55000150.92, 11865.73, 0.13, -0.0482, "женский", "лето", "белый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37238190299", "SM", "Кроссовки мужские Kappa Pongo Mesh", "https://www.sportmaster.ru/product/37238190299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/1ab/512_512_419e/175772860299.jpg", "kappa", "Sportmaster", 7117.19, 54767348.11, 7695.09, 0.24, 0.1264, "мужской", "лето", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["29179700299", "SM", "Кроссовки женские FILA Escape", "https://www.sportmaster.ru/product/29179700299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/b0b/512_512_031a/76086040299.jpg", "fila", "Sportmaster", 4725.01, 54278094.24, 11487.4, 0.35, 0.3011, "женский", "лето", "белый", "Кроссовки", "полиэстер", "-", "-"],
+      ["36412750299", "SM", "Кроссовки женские PUMA X-Ray 3 Lt", "https://www.sportmaster.ru/product/36412750299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/c36/512_512_707f/179911350299.jpg", "puma", "Sportmaster", 5190.09, 54188909.11, 10440.84, 0.14, -0.0617, "женский", "лето", "белый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["37237270299", "SM", "Кроссовки женские Kappa Authentic Run 4.0 Mesh", "https://www.sportmaster.ru/product/37237270299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/a9e/512_512_b156/175772920299.jpg", "kappa", "Sportmaster", 5031.04, 53575824.63, 10649.07, 0.23, 0.1538, "женский", "лето", "белый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["29163790299", "SM", "Кроссовки мужские FILA Escape", "https://www.sportmaster.ru/product/29163790299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e2f/512_512_ebc7/76060830299.jpg", "fila", "Sportmaster", 4766.28, 51088499.83, 10718.73, 0.24, 0.0843, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32367020299", "SM", "Кроссовки мужские PUMA St Miler", "https://www.sportmaster.ru/product/32367020299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/606/512_512_1366/140484390299.jpg", "puma", "Sportmaster", 6323.88, 50671631.32, 8012.74, 0.1, -0.0345, "мужской", "демисезон", "зеленый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["33934050299", "SM", "Кроссовки мужские Demix Turbo Flow", "https://www.sportmaster.ru/product/33934050299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/664/512_512_1407/151192540299.jpg", "demix", "Sportmaster", 2503.99, 49632748.66, 19821.45, 0.22, 0.1522, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37206610299", "SM", "Кроссовки мужские Kappa Authentic Run 4.0 Mesh", "https://www.sportmaster.ru/product/37206610299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/92e/512_512_f338/177824490299.jpg", "kappa", "Sportmaster", 5101.37, 49224433.15, 9649.26, 0.33, 0.2637, "мужской", "лето", "белый", "Кроссовки", "полиэстер", "-", "-"],
+      ["29166010299", "SM", "Кроссовки мужские Kappa Authentic Run", "https://www.sportmaster.ru/product/29166010299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/103/512_512_4013/73814410299.jpg", "kappa", "Sportmaster", 5686.44, 48900240.18, 8599.45, 0.18, 0.0575, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["33174470299", "SM", "Кроссовки мужские PUMA Trinity 2 Lt", "https://www.sportmaster.ru/product/33174470299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/85f/512_512_bef7/167532600299.jpg", "puma", "Sportmaster", 6235.98, 48186848.79, 7727.23, 0.17, 0.0349, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36413230299", "SM", "Кроссовки мужские PUMA Skyrocket Lite 2", "https://www.sportmaster.ru/product/36413230299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/fd0/512_512_04d4/173794140299.jpg", "puma", "Sportmaster", 5553.17, 48014479.88, 8646.32, 0.23, 0.0833, "мужской", "лето", "черный", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["30297350299", "SM", "Кроссовки мужские FILA Chrome", "https://www.sportmaster.ru/product/30297350299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/9af/512_512_0ceb/112782750299.jpg", "fila", "Sportmaster", 5645.31, 47972644.16, 8497.79, 0.11, -0.0723, "мужской", "лето", "серый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37205900299", "SM", "Кроссовки женские Kappa Pongo Ng Mesh", "https://www.sportmaster.ru/product/37205900299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/be0/512_512_55f2/175772930299.jpg", "kappa", "Sportmaster", 6976.6, 47783277.57, 6849.08, 0.27, 0.1798, "женский", "лето", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["29944570299", "SM", "Кроссовки мужские Kappa Renzo Trail", "https://www.sportmaster.ru/product/29944570299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bcd/512_512_9730/111216920299.jpg", "kappa", "Sportmaster", 6131.74, 46938998.84, 7655.09, 0.32, 0.236, "мужской", "всесезонный", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36413950299", "SM", "Кроссовки женские PUMA Softride Mayve Animal", "https://www.sportmaster.ru/product/36413950299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/fd3/512_512_33c2/172888890299.jpg", "puma", "Sportmaster", 7071.3, 46375430.12, 6558.26, 0.35, 0.2353, "женский", "лето", "коричневый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["37206540299", "SM", "Кроссовки мужские Kappa Authentic Run 4.0 Cl", "https://www.sportmaster.ru/product/37206540299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/aae/512_512_1f93/176075170299.jpg", "kappa", "Sportmaster", 5629.54, 44576075.61, 7918.24, 0.29, 0.1235, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["32366550299", "SM", "Кроссовки мужские PUMA Flyer Lite 3", "https://www.sportmaster.ru/product/32366550299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/8c5/512_512_498e/140561590299.jpg", "puma", "Sportmaster", 4613.44, 44211901.88, 9583.29, 0.37, 0.2588, "мужской", "лето", "черный", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["37238180299", "SM", "Кроссовки мужские Kappa Pongo Mesh", "https://www.sportmaster.ru/product/37238180299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/18d/512_512_eea9/175772840299.jpg", "kappa", "Sportmaster", 7204.25, 42119009.26, 5846.41, 0.14, -0.0118, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37211730299", "SM", "Кроссовки мужские FILA Sp Base 4.0 Mesh", "https://www.sportmaster.ru/product/37211730299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e75/512_512_26c6/177295020299.jpg", "fila", "Sportmaster", 4306.14, 42088768.87, 9774.12, 0.38, 0.2439, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["31042810299", "SM", "Кроссовки мужские Kappa Selecto 4.0", "https://www.sportmaster.ru/product/31042810299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/735/512_512_112a/123823410299.jpg", "kappa", "Sportmaster", 4544.33, 40570723.38, 8927.76, 0.4, 0.2683, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["29189160299", "SM", "Кроссовки мужские FILA Escape CL", "https://www.sportmaster.ru/product/29189160299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ad0/512_512_2499/76080880299.jpg", "fila", "Sportmaster", 4947.64, 39709098.48, 8025.87, 0.14, 0.0652, "мужской", "всесезонный", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32623120299", "SM", "Кроссовки женские Kappa Giusto", "https://www.sportmaster.ru/product/32623120299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/25e/512_512_ac8d/140654870299.jpg", "kappa", "Sportmaster", 6562.99, 39386511.1, 6001.3, 0.31, 0.1687, "женский", "лето", "коричневый", "Кроссовки", "искусственные материалы", "-", "-"],
+      ["37211640299", "SM", "Кроссовки мужские FILA Sp Base 4.0 Cl", "https://www.sportmaster.ru/product/37211640299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f06/512_512_94ef/177334960299.jpg", "fila", "Sportmaster", 4147.89, 39268496.76, 9467.11, 0.31, 0.1882, "мужской", "всесезонный", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32626330299", "SM", "Кроссовки мужские Kappa Novazzo Trail", "https://www.sportmaster.ru/product/32626330299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/d50/512_512_8148/146082880299.jpg", "kappa", "Sportmaster", 7185.18, 39267175.71, 5465.02, 0.25, 0.0964, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["26018660299", "SM", "Кроссовки женские PUMA St Runner V3 L", "https://www.sportmaster.ru/product/26018660299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f1d/512_512_45c8/61377830299.jpg", "puma", "Sportmaster", 5791.37, 38913721.59, 6719.27, 0.17, 0.0235, "женский", "лето", "белый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["33596550299", "SM", "Кроссовки женские PUMA Skyrocket Lite 2 Alt", "https://www.sportmaster.ru/product/33596550299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/8a7/512_512_03a0/159097670299.jpg", "puma", "Sportmaster", 5469.27, 38460006.17, 7032.02, 0.36, 0.2471, "женский", "лето", "черный", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["37213550299", "SM", "Кроссовки мужские FILA Sp Sense Simple", "https://www.sportmaster.ru/product/37213550299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/15d/512_512_086e/175386260299.jpg", "fila", "Sportmaster", 3803.66, 38349085.32, 10082.15, 0.37, 0.2674, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37237570299", "SM", "Кроссовки мужские Kappa Authentic Run 4.0 Mesh", "https://www.sportmaster.ru/product/37237570299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/032/512_512_1dc9/177062730299.jpg", "kappa", "Sportmaster", 5222.8, 37936980.65, 7263.73, 0.19, 0.1, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["30297570299", "SM", "Кроссовки мужские FILA Sense 2.0", "https://www.sportmaster.ru/product/30297570299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e12/512_512_8152/109997210299.jpg", "fila", "Sportmaster", 5611.17, 37730360.09, 6724.15, 0.12, -0.0476, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["32365010299", "SM", "Кроссовки женские FILA Escape", "https://www.sportmaster.ru/product/32365010299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/611/512_512_94dc/142765330299.jpg", "fila", "Sportmaster", 4387.47, 37701058.11, 8592.9, 0.12, 0.0112, "женский", "лето", "бежевый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37301700299", "SM", "Кроссовки мужские Kappa Rincorsa Txt", "https://www.sportmaster.ru/product/37301700299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/887/512_512_b58c/175772830299.jpg", "kappa", "Sportmaster", 5491.91, 37046753.65, 6745.69, 0.11, -0.0723, "мужской", "лето", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37205960299", "SM", "Кроссовки мужские Kappa Robusta Ng", "https://www.sportmaster.ru/product/37205960299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/aef/512_512_639d/178694720299.jpg", "kappa", "Sportmaster", 7093.19, 36857897.87, 5196.24, 0.23, 0.1444, "мужской", "всесезонный", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["33868470299", "SM", "Кроссовки мужские FILA Megalite 7.0", "https://www.sportmaster.ru/product/33868470299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/6a1/512_512_90cd/155832250299.jpg", "fila", "Sportmaster", 4836.89, 36637611.68, 7574.63, 0.27, 0.2316, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["33439020299", "SM", "Кроссовки мужские adidas Runblaze", "https://www.sportmaster.ru/product/33439020299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/7f9/512_512_8339/160991300299.jpg", "adidas", "Sportmaster", 5563.08, 36509483.48, 6562.81, 0.13, 0.0333, "мужской", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37158280299", "SM", "Кроссовки мужские Kappa Logo Dereck", "https://www.sportmaster.ru/product/37158280299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/3f4/512_512_40ea/181799960299.jpg", "kappa", "Sportmaster", 3171.39, 35610372.44, 11228.65, 0.28, 0.2088, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["30879630299", "SM", "Кроссовки мужские PUMA Skyrocket Lite Engineered", "https://www.sportmaster.ru/product/30879630299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/d43/512_512_d33f/122379570299.jpg", "puma", "Sportmaster", 6022.17, 35394136.25, 5877.31, 0.33, 0.2947, "мужской", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["36415440299", "SM", "Кроссовки мужские PUMA St Runner V4 Sl", "https://www.sportmaster.ru/product/36415440299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f20/512_512_5e11/178700640299.jpg", "puma", "Sportmaster", 4769.85, 35106376.75, 7360.06, 0.12, 0.0435, "мужской", "лето", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37213480299", "SM", "Кроссовки женские FILA Sp Base 4.0 Cl", "https://www.sportmaster.ru/product/37213480299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/397/512_512_4790/177295090299.jpg", "fila", "Sportmaster", 3804.18, 34959035.14, 9189.64, 0.31, 0.1786, "женский", "лето", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37301290299", "SM", "Кроссовки мужские Kappa Renzo Trail", "https://www.sportmaster.ru/product/37301290299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e90/512_512_426d/179905850299.jpg", "kappa", "Sportmaster", 6020.96, 33064248.26, 5491.52, 0.38, 0.3333, "мужской", "демисезон", "коричневый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37209330299", "SM", "Кроссовки мужские FILA Shift", "https://www.sportmaster.ru/product/37209330299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/12a/512_512_815c/175384460299.jpg", "fila", "Sportmaster", 5204.66, 32318341.94, 6209.5, 0.36, 0.2289, "мужской", "всесезонный", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37250180299", "SM", "Кроссовки мужские Demix Tsunami 6", "https://www.sportmaster.ru/product/37250180299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/cb6/512_512_b6f1/175122950299.jpg", "demix", "Sportmaster", 2188.32, 32011980.69, 14628.55, 0.16, 0.0118, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["36413900299", "SM", "Кроссовки женские PUMA Softride Charm Animal", "https://www.sportmaster.ru/product/36413900299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/daf/512_512_a9ce/172888870299.jpg", "puma", "Sportmaster", 6310.86, 31927051.67, 5059.07, 0.32, 0.2093, "женский", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["32614500299", "SM", "Кроссовки мужские Demix Turbo 2 Pu", "https://www.sportmaster.ru/product/32614500299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/fe8/512_512_3bd0/142981640299.jpg", "demix", "Sportmaster", 3110.35, 31646605.77, 10174.61, 0.4, 0.2593, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36413470299", "SM", "Кроссовки мужские PUMA Skyrocket Lite 2", "https://www.sportmaster.ru/product/36413470299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/fcc/512_512_4b46/173794170299.jpg", "puma", "Sportmaster", 5073.9, 31109496.53, 6131.28, 0.13, 0.0645, "мужской", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37207540299", "SM", "Кроссовки мужские Demix Sp Sprinter Volt Lite", "https://www.sportmaster.ru/product/37207540299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/be3/512_512_ecc9/175383400299.jpg", "demix", "Sportmaster", 3173.43, 31038982.62, 9780.88, 0.4, 0.3407, "мужской", "лето", "серый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["36413960299", "SM", "Кроссовки женские PUMA Bella Donna Sd", "https://www.sportmaster.ru/product/36413960299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/954/512_512_88ff/172888900299.jpg", "puma", "Sportmaster", 7064.97, 30948427.16, 4380.54, 0.13, 0.0842, "женский", "демисезон", "бежевый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["32614440299", "SM", "Кроссовки мужские Demix Turbo 2", "https://www.sportmaster.ru/product/32614440299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/844/512_512_6271/143853820299.jpg", "demix", "Sportmaster", 3328.31, 30359648.12, 9121.65, 0.24, 0.0952, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["30942490299", "SM", "Кроссовки мужские adidas Run 70 S 2.0", "https://www.sportmaster.ru/product/30942490299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/5a3/512_512_1351/163805600299.jpg", "adidas", "Sportmaster", 7457.62, 30297178.19, 4062.58, 0.23, 0.1149, "мужской", "демисезон", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37301660299", "SM", "Кроссовки мужские Kappa Giusto 2.0", "https://www.sportmaster.ru/product/37301660299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/01c/512_512_2580/175772900299.jpg", "kappa", "Sportmaster", 6002.65, 29692459.81, 4946.55, 0.36, 0.2471, "мужской", "демисезон", "бежевый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36424220299", "SM", "Кроссовки мужские GSD Sp One 2", "https://www.sportmaster.ru/product/36424220299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/d39/512_512_8547/172122050299.jpg", "gsd", "Sportmaster", 1540.8, 29533976.09, 19167.96, 0.31, 0.1977, "мужской", "лето", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36448680299", "SM", "Кроссовки мужские adidas Runfleet", "https://www.sportmaster.ru/product/36448680299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/206/512_512_be40/177274570299.jpg", "adidas", "Sportmaster", 3925.45, 29266373.68, 7455.54, 0.24, 0.1915, "мужской", "демисезон", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["36413250299", "SM", "Кроссовки женские PUMA Skyrocket Lite 2", "https://www.sportmaster.ru/product/36413250299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ccd/512_512_da45/177163530299.jpg", "puma", "Sportmaster", 5015.36, 29186667.95, 5819.45, 0.2, 0.0698, "женский", "лето", "белый", "Кроссовки", "натуральный текстиль (хлопок/лен/канвас)", "-", "-"],
+      ["37213070299", "SM", "Кроссовки мужские Demix Move-On Lea", "https://www.sportmaster.ru/product/37213070299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/2b9/512_512_ee89/185272730299.jpg", "demix", "Sportmaster", 4973.02, 28564272.74, 5743.84, 0.35, 0.2778, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["36379490299", "SM", "Кроссовки мужские GSD Sp One 2", "https://www.sportmaster.ru/product/36379490299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/969/512_512_8b43/172122090299.jpg", "gsd", "Sportmaster", 1549.97, 28376927.0, 18308.0, 0.36, 0.2381, "мужской", "лето", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37213510299", "SM", "Кроссовки женские FILA Sp Base 4.0 Mesh", "https://www.sportmaster.ru/product/37213510299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e48/512_512_8fab/177163320299.jpg", "fila", "Sportmaster", 3551.39, 28249007.37, 7954.34, 0.36, 0.2099, "женский", "лето", "бежевый", "Кроссовки", "полиэстер", "-", "-"],
+      ["26103550299", "SM", "Кроссовки мужские FILA Trace Low", "https://www.sportmaster.ru/product/26103550299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/3d2/512_512_8d6e/58572390299.jpg", "fila", "Sportmaster", 6934.36, 27983531.14, 4035.49, 0.23, 0.1047, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37249780299", "SM", "Кроссовки женские Kappa Giusto 2.0", "https://www.sportmaster.ru/product/37249780299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/184/512_512_5c25/176091180299.jpg", "kappa", "Sportmaster", 5513.25, 27300148.36, 4951.74, 0.25, 0.1667, "женский", "лето", "белый", "Кроссовки", "искусственные материалы", "-", "-"],
+      ["37212320299", "SM", "Кроссовки женские Demix Serena 4", "https://www.sportmaster.ru/product/37212320299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/3a4/512_512_c4f6/173616590299.jpg", "demix", "Sportmaster", 3124.53, 27150455.5, 8689.45, 0.25, 0.2021, "женский", "всесезонный", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["35265130299", "SM", "Кроссовки мужские 361° Retro Culture", "https://www.sportmaster.ru/product/35265130299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/2bb/512_512_2443/174754620299.jpg", "361°", "Sportmaster", 6267.63, 27100046.45, 4323.81, 0.2, 0.0805, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37211110299", "SM", "Кроссовки мужские Demix Synthesis Prm", "https://www.sportmaster.ru/product/37211110299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/445/512_512_191d/176076210299.jpg", "demix", "Sportmaster", 5140.04, 26941643.59, 5241.52, 0.23, 0.125, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["35265150299", "SM", "Кроссовки мужские 361° Retro Culture", "https://www.sportmaster.ru/product/35265150299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/02d/512_512_f5aa/174754590299.jpg", "361°", "Sportmaster", 6380.54, 26895040.32, 4215.17, 0.23, 0.125, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37250500299", "SM", "Слипоны мужские Demix Sliponyx", "https://www.sportmaster.ru/product/37250500299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/890/512_512_d0b1/175131750299.jpg", "demix", "Sportmaster", 2822.41, 26586870.12, 9419.92, 0.1, 0.0526, "мужской", "всесезонный", "черный", "Слипоны", "полиэстер", "-", "-"],
+      ["31041720299", "SM", "Кроссовки женские FILA Trace Low", "https://www.sportmaster.ru/product/31041720299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/a9f/512_512_54e0/123220020299.jpg", "fila", "Sportmaster", 7116.34, 26328314.97, 3699.7, 0.36, 0.2471, "женский", "лето", "бежевый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37213440299", "SM", "Кроссовки мужские FILA Sp Tornado Knit", "https://www.sportmaster.ru/product/37213440299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f61/512_512_d3ef/177824480299.jpg", "fila", "Sportmaster", 1928.91, 26227895.77, 13597.27, 0.12, 0.033, "мужской", "всесезонный", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["36411540299", "SM", "Кроссовки женские PUMA Scend Pro 2", "https://www.sportmaster.ru/product/36411540299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/952/512_512_6b71/172888790299.jpg", "puma", "Sportmaster", 7109.1, 26022078.66, 3660.39, 0.24, 0.1264, "женский", "лето", "розовый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37237550299", "SM", "Кроссовки мужские Kappa Authentic Run 4.0 Mesh", "https://www.sportmaster.ru/product/37237550299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/b59/512_512_02fb/177063040299.jpg", "kappa", "Sportmaster", 4892.75, 25803973.15, 5273.93, 0.24, 0.2, "мужской", "лето", "бежевый", "Кроссовки", "искусственная замша", "-", "-"],
+      ["36415030299", "SM", "Кроссовки мужские PUMA Catch", "https://www.sportmaster.ru/product/36415030299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/d81/512_512_271a/173794670299.jpg", "puma", "Sportmaster", 5924.91, 25731926.46, 4343.0, 0.1, -0.0843, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["33933850299", "SM", "Товар 33933850299", "https://www.sportmaster.ru/product/33933850299/", "", "demix", "Sportmaster", 3729.75, 25714133.75, 6894.34, 0.1, 0.0217, "неизвестно", "неизвестно", "неизвестно", "Кроссовки", "неизвестно", "-", "-"],
+      ["33952650299", "SM", "Кроссовки мужские Demix Sp Turbo 2", "https://www.sportmaster.ru/product/33952650299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ba4/512_512_7764/155322700299.jpg", "demix", "Sportmaster", 3057.3, 25466487.13, 8329.74, 0.32, 0.2688, "мужской", "лето", "хаки", "Кроссовки", "полиэстер", "-", "-"],
+      ["37212440299", "SM", "Кроссовки мужские FILA Sp Megalite 4.0", "https://www.sportmaster.ru/product/37212440299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/1f2/512_512_1306/177163860299.jpg", "fila", "Sportmaster", 4019.48, 25293188.1, 6292.65, 0.22, 0.1236, "мужской", "лето", "хаки", "Кроссовки", "полиэстер", "-", "-"],
+      ["32626460299", "SM", "Кроссовки женские Kappa Novazzo Trail Ny", "https://www.sportmaster.ru/product/32626460299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/9b3/512_512_3cd4/144835810299.jpg", "kappa", "Sportmaster", 7033.38, 25169987.79, 3578.65, 0.11, -0.0471, "женский", "всесезонный", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37211520299", "SM", "Кроссовки женские Demix Gypsy 3", "https://www.sportmaster.ru/product/37211520299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/48e/512_512_1466/173616430299.jpg", "demix", "Sportmaster", 3529.41, 25119158.57, 7117.09, 0.21, 0.1319, "женский", "лето", "бежевый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36020160299", "SM", "Кроссовки мужские Reebok Gl1100", "https://www.sportmaster.ru/product/36020160299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/9d8/512_512_04c5/182520610299.jpg", "reebok", "Sportmaster", 8014.89, 24980210.78, 3116.73, 0.3, 0.2632, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["26002090299", "SM", "Кроссовки мужские Reebok Classic Leather", "https://www.sportmaster.ru/product/26002090299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bf4/512_512_3f47/77980730299.jpg", "reebok", "Sportmaster", 9732.89, 24922055.98, 2560.6, 0.17, 0.1075, "мужской", "всесезонный", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37210850299", "SM", "Кроссовки женские Demix Move-On Lea", "https://www.sportmaster.ru/product/37210850299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/835/512_512_baf0/175385490299.jpg", "demix", "Sportmaster", 4752.14, 24834794.84, 5226.02, 0.11, 0.0632, "женский", "всесезонный", "бежевый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["30293460299", "SM", "Кроссовки мужские Kappa Giusto", "https://www.sportmaster.ru/product/30293460299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/5df/512_512_a7d3/111117510299.jpg", "kappa", "Sportmaster", 6707.24, 24674766.85, 3678.82, 0.18, 0.1183, "мужской", "демисезон", "хаки", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37301330299", "SM", "Кроссовки женские Kappa Renzo Trail", "https://www.sportmaster.ru/product/37301330299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ca2/512_512_1072/178946930299.jpg", "kappa", "Sportmaster", 5947.89, 24665306.79, 4146.9, 0.14, 0.0652, "женский", "всесезонный", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["31963610299", "SM", "Кроссовки мужские adidas Galaxy 7", "https://www.sportmaster.ru/product/31963610299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/670/512_512_86a9/140557320299.jpg", "adidas", "Sportmaster", 6327.15, 24565625.12, 3882.57, 0.32, 0.2766, "мужской", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37202440299", "SM", "Кроссовки женские FILA Trace", "https://www.sportmaster.ru/product/37202440299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/69f/512_512_4541/176088840299.jpg", "fila", "Sportmaster", 6469.95, 24429486.46, 3775.84, 0.19, 0.0899, "женский", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37204130299", "SM", "Кроссовки женские Demix Heritage Y2K Lea", "https://www.sportmaster.ru/product/37204130299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bd6/512_512_6783/176159710299.jpg", "demix", "Sportmaster", 5890.11, 24290890.64, 4124.01, 0.36, 0.2809, "женский", "лето", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37212500299", "SM", "Кроссовки женские FILA Sp Megalite 4.0", "https://www.sportmaster.ru/product/37212500299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bb0/512_512_da3d/179910640299.jpg", "fila", "Sportmaster", 4377.86, 24104397.65, 5505.98, 0.22, 0.025, "женский", "лето", "бежевый", "Кроссовки", "полиэстер", "-", "-"],
+      ["36448690299", "SM", "Кроссовки мужские adidas Runfleet", "https://www.sportmaster.ru/product/36448690299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/aee/512_512_1433/177274580299.jpg", "adidas", "Sportmaster", 3781.56, 24036813.79, 6356.33, 0.26, 0.0864, "мужской", "демисезон", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37211100299", "SM", "Кроссовки мужские Demix Synthesis Prm", "https://www.sportmaster.ru/product/37211100299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/06c/512_512_9b9f/177824220299.jpg", "demix", "Sportmaster", 5186.17, 23672699.93, 4564.58, 0.24, 0.1828, "мужской", "лето", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37207260299", "SM", "Кроссовки мужские Demix Sp Ottawa 5 Cl", "https://www.sportmaster.ru/product/37207260299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ebc/512_512_6d81/176092150299.jpg", "demix", "Sportmaster", 3002.97, 23571408.58, 7849.37, 0.12, 0.0222, "мужской", "демисезон", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32615020299", "SM", "Кроссовки мужские FILA Sense 2.0", "https://www.sportmaster.ru/product/32615020299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/165/512_512_f367/140962570299.jpg", "fila", "Sportmaster", 4377.57, 23500362.59, 5368.36, 0.21, 0.0706, "мужской", "лето", "зеленый", "Кроссовки", "полиэстер", "-", "-"],
+      ["33952930299", "SM", "Кроссовки женские Demix", "https://www.sportmaster.ru/product/33952930299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/04e/512_512_5305/168218520299.jpg", "demix", "Sportmaster", 2561.1, 23472778.36, 9165.13, 0.33, 0.2386, "женский", "лето", "розовый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37205740299", "SM", "Кроссовки мужские FILA Sp Fly R", "https://www.sportmaster.ru/product/37205740299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/fd1/512_512_b66f/176074880299.jpg", "fila", "Sportmaster", 4397.87, 23119955.12, 5257.08, 0.19, 0.1383, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["36411690299", "SM", "Кроссовки женские PUMA Flyer Lite 3", "https://www.sportmaster.ru/product/36411690299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/482/512_512_52ba/172888850299.jpg", "puma", "Sportmaster", 4466.23, 23025886.24, 5155.55, 0.1, -0.0843, "женский", "лето", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["36414510299", "SM", "Кроссовки мужские PUMA Dasher Lite", "https://www.sportmaster.ru/product/36414510299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/513/512_512_39a2/173794460299.jpg", "puma", "Sportmaster", 4754.15, 22651113.03, 4764.49, 0.32, 0.1605, "мужской", "лето", "зеленый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37249820299", "SM", "Кроссовки женские Kappa Rincorsa Txt", "https://www.sportmaster.ru/product/37249820299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/c5d/512_512_948b/175773010299.jpg", "kappa", "Sportmaster", 5081.2, 22588598.31, 4445.52, 0.1, 0.011, "женский", "лето", "бежевый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37210140299", "SM", "Кроссовки женские Demix Sp Turbo 2", "https://www.sportmaster.ru/product/37210140299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/90d/512_512_8d7e/175131740299.jpg", "demix", "Sportmaster", 2902.57, 22534225.37, 7763.53, 0.11, -0.0349, "женский", "лето", "белый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37210600299", "SM", "Кроссовки женские Kappa Sierra Txt", "https://www.sportmaster.ru/product/37210600299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/088/512_512_37bb/176075980299.jpg", "kappa", "Sportmaster", 4267.73, 22323732.1, 5230.82, 0.36, 0.2558, "женский", "лето", "бежевый", "Кроссовки", "искусственная замша", "-", "-"],
+      ["33933030299", "SM", "Кроссовки мужские Demix Sport Evo 2", "https://www.sportmaster.ru/product/33933030299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f41/512_512_8e81/156295620299.jpg", "demix", "Sportmaster", 4437.85, 22173194.75, 4996.38, 0.39, 0.3511, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["31963580299", "SM", "Кроссовки мужские adidas Duramo Rc U", "https://www.sportmaster.ru/product/31963580299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/965/512_512_2bae/140558120299.jpg", "adidas", "Sportmaster", 5101.7, 21957692.6, 4303.99, 0.28, 0.1429, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37208450299", "SM", "Кроссовки мужские Demix Sp Compact 8", "https://www.sportmaster.ru/product/37208450299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/2af/512_512_b1c8/173578850299.jpg", "demix", "Sportmaster", 2971.55, 21752902.68, 7320.39, 0.31, 0.1585, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["36414030299", "SM", "Кроссовки женские PUMA Insphere Muse", "https://www.sportmaster.ru/product/36414030299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/6c6/512_512_d966/172888980299.jpg", "puma", "Sportmaster", 7854.68, 21317727.17, 2714.01, 0.33, 0.2947, "женский", "лето", "бежевый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37250080299", "SM", "Кроссовки мужские Demix Space", "https://www.sportmaster.ru/product/37250080299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/89b/512_512_e8ac/176089480299.jpg", "demix", "Sportmaster", 4398.86, 21263027.14, 4833.76, 0.21, 0.0595, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["32448560299", "SM", "Кроссовки женские Demix Magus Tr 2", "https://www.sportmaster.ru/product/32448560299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/5bb/512_512_0fa8/143853760299.jpg", "demix", "Sportmaster", 3044.94, 21171055.21, 6952.86, 0.38, 0.3333, "женский", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37205750299", "SM", "Кроссовки мужские FILA Sp Fly R", "https://www.sportmaster.ru/product/37205750299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/9d3/512_512_6888/176074930299.jpg", "fila", "Sportmaster", 4366.94, 21146151.29, 4842.33, 0.26, 0.1084, "мужской", "лето", "синий", "Кроссовки", "полиэстер", "-", "-"],
+      ["37212770299", "SM", "Кроссовки женские Demix Gypsy 3", "https://www.sportmaster.ru/product/37212770299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/43a/512_512_9266/173616740299.jpg", "demix", "Sportmaster", 2953.66, 21002162.58, 7110.56, 0.12, 0.0, "женский", "лето", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["36413880299", "SM", "Кроссовки женские PUMA Darter Pro 2", "https://www.sportmaster.ru/product/36413880299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ba6/512_512_96f8/172888830299.jpg", "puma", "Sportmaster", 5901.55, 20962842.13, 3552.09, 0.3, 0.125, "женский", "лето", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["32262300299", "SM", "Кроссовки мужские Reebok Glide", "https://www.sportmaster.ru/product/32262300299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f38/512_512_7347/143251760299.jpg", "reebok", "Sportmaster", 7235.66, 20791314.94, 2873.45, 0.27, 0.1889, "мужской", "демисезон", "серый", "Кроссовки", "натуральная замша", "-", "-"],
+      ["36412600299", "SM", "Кеды мужские PUMA Club II Sl", "https://www.sportmaster.ru/product/36412600299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/5ff/512_512_c484/177335030299.jpg", "puma", "Sportmaster", 4295.41, 20786646.27, 4839.27, 0.15, 0.0761, "мужской", "демисезон", "белый", "Кеды", "искусственная кожа", "-", "-"],
+      ["37194590299", "SM", "Кроссовки женские PUMA Replicatch Sd", "https://www.sportmaster.ru/product/37194590299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/869/512_512_4bdd/176754270299.jpg", "puma", "Sportmaster", 7939.51, 20662461.23, 2602.48, 0.28, 0.1325, "женский", "лето", "черный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37206730299", "SM", "Кроссовки мужские Kappa Falcade", "https://www.sportmaster.ru/product/37206730299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/5b6/512_512_ef3e/176075220299.jpg", "kappa", "Sportmaster", 5519.51, 20662041.11, 3743.46, 0.1, -0.125, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["29829930299", "SM", "Кроссовки мужские New Balance 574", "https://www.sportmaster.ru/product/29829930299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/984/512_512_8d87/98950000299.jpg", "new balance", "Sportmaster", 12844.3, 20519100.54, 1597.53, 0.34, 0.2826, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37202890299", "SM", "Кроссовки мужские Demix Bitcrazy Knit", "https://www.sportmaster.ru/product/37202890299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/6bf/512_512_dcb6/175121830299.jpg", "demix", "Sportmaster", 3846.02, 20514931.05, 5334.06, 0.34, 0.2903, "мужской", "лето", "серый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37212360299", "SM", "Кроссовки женские Demix Serena 4", "https://www.sportmaster.ru/product/37212360299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/05d/512_512_b35e/173616610299.jpg", "demix", "Sportmaster", 3349.41, 20064603.48, 5990.49, 0.19, 0.1196, "женский", "всесезонный", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["35265250299", "SM", "Кроссовки мужские 361° Retro Culture", "https://www.sportmaster.ru/product/35265250299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bb0/512_512_f9b9/174755810299.jpg", "361°", "Sportmaster", 5930.17, 20016410.1, 3375.35, 0.16, 0.0455, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32617890299", "SM", "Кроссовки женские Demix Prime Bubble Prm", "https://www.sportmaster.ru/product/32617890299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/15b/512_512_168e/142764000299.jpg", "demix", "Sportmaster", 5131.69, 19745109.48, 3847.68, 0.21, 0.1319, "женский", "лето", "бежевый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37205840299", "SM", "Кроссовки женские FILA Sp Fly R", "https://www.sportmaster.ru/product/37205840299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/0a0/512_512_01d6/175494950299.jpg", "fila", "Sportmaster", 3949.77, 19609193.58, 4964.64, 0.27, 0.1978, "женский", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["37204540299", "SM", "Кроссовки женские Demix Sport Evo 2", "https://www.sportmaster.ru/product/37204540299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/4bb/512_512_abc8/173616350299.jpg", "demix", "Sportmaster", 4197.82, 19559432.38, 4659.42, 0.21, 0.0482, "женский", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["32449460299", "SM", "Кроссовки мужские Demix Sprinter Vibe 2 Cl", "https://www.sportmaster.ru/product/32449460299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/da1/512_512_ba52/144118500299.jpg", "demix", "Sportmaster", 3862.26, 19444338.05, 5034.45, 0.27, 0.1412, "мужской", "всесезонный", "черный", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["33438900299", "SM", "Кроссовки мужские adidas Runfalcon 5", "https://www.sportmaster.ru/product/33438900299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/63c/512_512_e6b1/160990330299.jpg", "adidas", "Sportmaster", 5876.09, 19320060.0, 3287.91, 0.27, 0.1705, "мужской", "лето", "хаки", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["29504050299", "SM", "Кроссовки мужские FILA Titan", "https://www.sportmaster.ru/product/29504050299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/a4f/512_512_9e22/92818380299.jpg", "fila", "Sportmaster", 6108.53, 19172243.65, 3138.6, 0.13, 0.0114, "мужской", "всесезонный", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["32499940299", "SM", "Кроссовки женские Etonic Stable Base", "https://www.sportmaster.ru/product/32499940299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/e41/512_512_d778/143820530299.jpg", "etonic", "Sportmaster", 5502.61, 19018469.33, 3456.26, 0.3, 0.2553, "женский", "лето", "разноцветный", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37053920299", "SM", "Кроссовки мужские Etonic Stable Base", "https://www.sportmaster.ru/product/37053920299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/106/512_512_e1bd/175079530299.jpg", "etonic", "Sportmaster", 6453.42, 18779827.96, 2910.06, 0.14, 0.0115, "мужской", "демисезон", "серый", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37201700299", "SM", "Кроссовки мужские FILA Cloud Runner", "https://www.sportmaster.ru/product/37201700299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/8df/512_512_01d1/176074590299.jpg", "fila", "Sportmaster", 5566.28, 18619148.22, 3344.99, 0.32, 0.15, "мужской", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["35656700299", "SM", "Кроссовки мужские 361°", "https://www.sportmaster.ru/product/35656700299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/2a5/512_512_7faf/178948240299.jpg", "361°", "Sportmaster", 6406.04, 18344452.9, 2863.62, 0.22, 0.093, "мужской", "демисезон", "серый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37053960299", "SM", "Кроссовки мужские Etonic Stable Base", "https://www.sportmaster.ru/product/37053960299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/ff8/512_512_082e/170007350299.jpg", "etonic", "Sportmaster", 6519.62, 18252140.9, 2799.57, 0.27, 0.0875, "мужской", "демисезон", "синий", "Кроссовки", "натуральная кожа", "-", "-"],
+      ["37301710299", "SM", "Кроссовки мужские Kappa Rincorsa Txt", "https://www.sportmaster.ru/product/37301710299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/096/512_512_7b23/175772850299.jpg", "kappa", "Sportmaster", 5567.44, 18231715.68, 3274.7, 0.15, 0.0341, "мужской", "лето", "бежевый", "Кроссовки", "полиэстер", "-", "-"],
+      ["33439130299", "SM", "Кроссовки мужские adidas Galaxy 7", "https://www.sportmaster.ru/product/33439130299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/62d/512_512_bc11/160991590299.jpg", "adidas", "Sportmaster", 6330.86, 18142903.33, 2865.79, 0.28, 0.1, "мужской", "лето", "белый", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["36775530299", "SM", "Кроссовки женские GSD Sp One 2", "https://www.sportmaster.ru/product/36775530299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bf6/512_512_084b/173579550299.jpg", "gsd", "Sportmaster", 1571.76, 18048947.18, 11483.29, 0.28, 0.1628, "женский", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["35959650299", "SM", "Кроссовки мужские adidas Cloudfoam Flex", "https://www.sportmaster.ru/product/35959650299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/bfd/512_512_cab6/177518900299.jpg", "adidas", "Sportmaster", 4740.43, 17976596.27, 3792.19, 0.15, 0.0957, "мужской", "демисезон", "черный", "Кроссовки", "сетка (перфорированный текстиль)", "-", "-"],
+      ["37205810299", "SM", "Кроссовки женские FILA Sp Fly R", "https://www.sportmaster.ru/product/37205810299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/cfd/512_512_199d/175494920299.jpg", "fila", "Sportmaster", 3928.34, 17897931.0, 4556.11, 0.39, 0.2907, "женский", "лето", "белый", "Кроссовки", "полиэстер", "-", "-"],
+      ["37212490299", "SM", "Кроссовки женские FILA Sp Megalite 4.0", "https://www.sportmaster.ru/product/37212490299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/96d/512_512_84f7/177163940299.jpg", "fila", "Sportmaster", 4278.84, 17474528.97, 4083.94, 0.32, 0.2184, "женский", "лето", "черный", "Кроссовки", "полиэстер", "-", "-"],
+      ["32614490299", "SM", "Кроссовки женские Demix Turbo 2 Pu", "https://www.sportmaster.ru/product/32614490299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/2c9/512_512_7e53/142981610299.jpg", "demix", "Sportmaster", 3181.78, 11647140.28, 3660.57, 0.25, 0.1848, "женский", "демисезон", "белый", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["32617790299", "SM", "Кроссовки мужские Demix Ottawa 4", "https://www.sportmaster.ru/product/32617790299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/f1f/512_512_87f4/146090980299.jpg", "demix", "Sportmaster", 2561.27, 9048896.05, 3532.97, 0.16, -0.037, "мужской", "демисезон", "синий", "Кроссовки", "искусственная кожа", "-", "-"],
+      ["37250490299", "SM", "Слипоны женские Demix Sliponyx", "https://www.sportmaster.ru/product/37250490299/", "https://cdn.sportmaster.ru/upload/mdm/media_content/resize/890/512_512_d0b1/175131750299.jpg", "demix", "Sportmaster", 2799.0, 18500000.0, 6609.5, 0.15, 0.08, "женский", "лето", "черный", "Слипоны", "полиэстер", "-", "-"]
+    ];
+
+    const DB_ALL = RAW_ROWS.map(row => {
+      const obj = {};
+      COLS.forEach((col, i) => obj[col] = row[i]);
+      return obj;
+    });
+
+    /* ==========================================================
+       КОНФИГУРАЦИЯ И СОСТОЯНИЕ
+       ========================================================== */
+    const METRIC_MAP = {
+      "Sales_rub": { label: "Оборот (₽)", unit: "₽", isMoney: true },
+      "Sales_pcs": { label: "Продажи (шт)", unit: "шт", isMoney: false },
+      "Sales_delta_rub": { label: "Дельта оборота (%)", unit: "%", isPct: true },
+      "Sales_delta_pcs": { label: "Дельта продаж (%)", unit: "%", isPct: true }
+    };
+
+    const state = {
+      targetPlatform: "WB",
+      basePlatform: "SM",
+      metric: "Sales_rub",
+      slicer: "none", // По умолчанию: Нет
+      showAnalog: true,
+      viewMode: "cards",
+      filterOrigWB: false,
+      filterDocWB: false,
+      dimFilters: {
+        Gender: "Все",
+        Season: "Все",
+        Color: "Все",
+        Shoe_type: "Все",
+        Upper_material: "Все"
+      },
+      carouselIndices: {}
+    };
+
+    /* ==========================================================
+       ЛОГИКА РЕАЛЬНОГО ПОДБОРА АНАЛОГОВ
+       ========================================================== */
+    const GENDER_RULES = {
+      'женский': ['женский', 'унисекс'],
+      'мужской': ['мужской', 'унисекс'],
+      'унисекс': ['унисекс', 'неизвестно'],
+      'неизвестно': ['неизвестно']
+    };
+
+    const SEASON_RULES = {
+      'лето': ['лето', 'всесезонный'],
+      'демисезон': ['демисезон'],
+      'зима': ['зима', 'всесезонный'],
+      'всесезонный': ['всесезонный'],
+      'неизвестно': ['неизвестно']
+    };
+
+    function findAnalogs(targetRow, basePool, metricKey) {
+      if (!basePool || basePool.length === 0) return [];
+
+      const tGender = (targetRow.Gender || '').toLowerCase().trim();
+      const tSeason = (targetRow.Season || '').toLowerCase().trim();
+      const tColor = (targetRow.Color || '').toLowerCase().trim();
+      const tType = (targetRow.Shoe_type || '').toLowerCase().trim();
+
+      const allowedGenders = GENDER_RULES[tGender] || [tGender];
+      const allowedSeasons = SEASON_RULES[tSeason] || [tSeason];
+
+      const matches = basePool.filter(item => {
+        const itemGender = (item.Gender || '').toLowerCase().trim();
+        const itemSeason = (item.Season || '').toLowerCase().trim();
+        const itemColor = (item.Color || '').toLowerCase().trim();
+        const itemType = (item.Shoe_type || '').toLowerCase().trim();
+
+        return (
+          allowedGenders.includes(itemGender) &&
+          allowedSeasons.includes(itemSeason) &&
+          itemColor === tColor &&
+          itemType === tType
+        );
+      });
+
+      matches.sort((a, b) => (b[metricKey] || 0) - (a[metricKey] || 0));
+      return matches.slice(0, 5);
+    }
+
+    function getFilteredData() {
+      return DB_ALL.filter(item => {
+        if (item.Platform !== state.targetPlatform && item.Platform !== state.basePlatform) {
+          return false;
+        }
+        for (const [col, val] of Object.entries(state.dimFilters)) {
+          if (val !== "Все" && item[col] !== val) {
+            return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    /* ==========================================================
+       ФОРМАТИРОВАНИЕ ДАННЫХ
+       ========================================================== */
+    function formatMoney(val) {
+      if (val === undefined || val === null || isNaN(val)) return "0 ₽";
+      if (Math.abs(val) >= 1_000_000) {
+        return (val / 1_000_000).toFixed(1).replace('.', ',') + " млн ₽";
+      } else if (Math.abs(val) >= 1_000) {
+        return (val / 1_000).toFixed(1).replace('.', ',') + " тыс. ₽";
+      }
+      return Math.round(val).toLocaleString('ru-RU') + " ₽";
+    }
+
+    function formatPieces(val) {
+      if (val === undefined || val === null || isNaN(val)) return "0 шт";
+      if (Math.abs(val) >= 1_000) {
+        return (val / 1_000).toFixed(1).replace('.', ',') + " тыс.";
+      }
+      return Math.round(val).toLocaleString('ru-RU') + " шт";
+    }
+
+    function formatDeltaBadge(delta) {
+      if (delta === undefined || delta === null || isNaN(delta)) {
+        return `<span class="delta-badge delta-neutral">0% ▬</span>`;
+      }
+      const pct = Math.round(delta * 100);
+      if (pct > 0) {
+        return `<span class="delta-badge delta-positive">+${pct}% ▲</span>`;
+      } else if (pct < 0) {
+        return `<span class="delta-badge delta-negative">${pct}% ▼</span>`;
+      }
+      return `<span class="delta-badge delta-neutral">0% ▬</span>`;
+    }
+
+    function formatMetricValue(val, metricKey) {
+      const cfg = METRIC_MAP[metricKey];
+      if (cfg.isMoney) return formatMoney(val);
+      if (cfg.isPct) return `${(val * 100).toFixed(1).replace('.', ',')} %`;
+      return formatPieces(val);
+    }
+
+    /* ==========================================================
+       ЭКСПОРТ ОТЧЕТА В EXCEL (Учитывает группировку и выбранную метрику)
+       ========================================================== */
+    function downloadExcelReport() {
+      const allFiltered = getFilteredData();
+      let targetPool = allFiltered.filter(i => i.Platform === state.targetPlatform);
+      const basePool = allFiltered.filter(i => i.Platform === state.basePlatform);
+
+      if (state.targetPlatform === 'WB') {
+        if (state.filterOrigWB) targetPool = targetPool.filter(i => i.original === 'Да');
+        if (state.filterDocWB) targetPool = targetPool.filter(i => i.doc_check === 'Да');
+      }
+
+      // Определение порядка метрик в отчете строго по заданной матрице
+      let reorderedMetrics = [];
+
+      switch (state.metric) {
+        case "Sales_rub": // Оборот (P)
+          reorderedMetrics = ["Sales_rub", "Sales_delta_rub", "Sales_pcs", "Sales_delta_pcs"];
+          break;
+        case "Sales_pcs": // Продажи (шт)
+          reorderedMetrics = ["Sales_pcs", "Sales_delta_pcs", "Sales_rub", "Sales_delta_rub"];
+          break;
+        case "Sales_delta_rub": // Дельта оборота (%)
+          reorderedMetrics = ["Sales_delta_rub", "Sales_rub", "Sales_delta_pcs", "Sales_pcs"];
+          break;
+        case "Sales_delta_pcs": // Дельта продаж (%)
+          reorderedMetrics = ["Sales_delta_pcs", "Sales_pcs", "Sales_delta_rub", "Sales_rub"];
+          break;
+        default:
+          reorderedMetrics = ["Sales_rub", "Sales_delta_rub", "Sales_pcs", "Sales_delta_pcs"];
+      }
+
+      const metricMeta = {
+        "Sales_rub": { key: "Sales_rub", label: "Оборот, руб" },
+        "Sales_pcs": { key: "Sales_pcs", label: "Продажи, шт" },
+        "Sales_delta_rub": { key: "Sales_delta_rub", label: "Дин. Оборота, %" },
+        "Sales_delta_pcs": { key: "Sales_delta_pcs", label: "Дин. Продаж, %" }
+      };
+
+      const m1 = metricMeta[reorderedMetrics[0]];
+      const m2 = metricMeta[reorderedMetrics[1]];
+      const m3 = metricMeta[reorderedMetrics[2]];
+      const m4 = metricMeta[reorderedMetrics[3]];
+
+      // Заголовки отчета точно под шаблон выгрузки
+      const aoa = [
+        ['Анализируемая платформа', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Подбор лучшего аналога', '', '', '', '', '', '', '', '', '', '', '', '', '', 'SM vs WB', '', '', '', '', ''],
+        [
+          '#', `Модель (${state.targetPlatform})`, `Ссылка  (${state.targetPlatform})`, `Бренд (${state.targetPlatform})`, `Оригинальный (${state.targetPlatform})`, `Документы (${state.targetPlatform})`, `Тип  (${state.targetPlatform})`, `Пол (${state.targetPlatform})`, `Сезон (${state.targetPlatform})`, `Материал верха (${state.targetPlatform})`, `Цвет (${state.targetPlatform})`, `Цена, руб (${state.targetPlatform})`, 
+          m1.label, m2.label, m3.label, m4.label,
+          '##', `Модель (${state.basePlatform})`, `Ссылка  (${state.basePlatform})`, `Бренд (${state.basePlatform})`, `Тип  (${state.basePlatform})`, `Пол (${state.basePlatform})`, `Сезон (${state.basePlatform})`, `Материал верха (${state.basePlatform})`, `Цвет (${state.basePlatform})`, `Цена, руб (${state.basePlatform})`, 
+          m1.label, m2.label, m3.label, m4.label,
+          'Разница Цена, руб', 'Разница Цена, %', 'Разница Оборот, руб', 'Разница Оборот, %', 'Разница Продажи, шт', 'Разница Продажи, %'
+        ]
+      ];
+
+      const isGrouped = state.slicer && state.slicer !== 'none';
+
+      function pushItemRows(item, idx, groupPrefix = '') {
+        const analogs = state.showAnalog ? findAnalogs(item, basePool, state.metric) : [];
+        const rankStr = groupPrefix ? `${groupPrefix}_${idx + 1}` : `${idx + 1}`;
+
+        if (analogs.length === 0) {
+          aoa.push([
+            idx + 1, item.Model_name, item.url, item.Brand || '-', item.original, item.doc_check, item.Shoe_type, item.Gender, item.Season, item.Upper_material, item.Color, item.Price, 
+            item[m1.key], item[m2.key], item[m3.key], item[m4.key],
+            `${rankStr}_1`, 'Аналог не найден', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+          ]);
+        } else {
+          analogs.forEach((analog, j) => {
+            const subRank = `${rankStr}_${j + 1}`;
+            const diffPriceRub = analog.Price - item.Price;
+            const diffPricePct = (item.Price > 0) ? (analog.Price / item.Price) - 1 : 0;
+            const diffRub = analog.Sales_rub - item.Sales_rub;
+            const diffRubPct = (item.Sales_rub > 0) ? (analog.Sales_rub / item.Sales_rub) - 1 : 0;
+            const diffPcs = analog.Sales_pcs - item.Sales_pcs;
+            const diffPcsPct = (item.Sales_pcs > 0) ? (analog.Sales_pcs / item.Sales_pcs) - 1 : 0;
+
+            if (j === 0) {
+              aoa.push([
+                idx + 1, item.Model_name, item.url, item.Brand || '-', item.original, item.doc_check, item.Shoe_type, item.Gender, item.Season, item.Upper_material, item.Color, item.Price, 
+                item[m1.key], item[m2.key], item[m3.key], item[m4.key],
+                subRank, analog.Model_name, analog.url, analog.Brand || '-', analog.Shoe_type, analog.Gender, analog.Season, analog.Upper_material, analog.Color, analog.Price, 
+                analog[m1.key], analog[m2.key], analog[m3.key], analog[m4.key],
+                diffPriceRub, diffPricePct, diffRub, diffRubPct, diffPcs, diffPcsPct
+              ]);
+            } else {
+              aoa.push([
+                '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+                subRank, analog.Model_name, analog.url, analog.Brand || '-', analog.Shoe_type, analog.Gender, analog.Season, analog.Upper_material, analog.Color, analog.Price, 
+                analog[m1.key], analog[m2.key], analog[m3.key], analog[m4.key],
+                diffPriceRub, diffPricePct, diffRub, diffRubPct, diffPcs, diffPcsPct
+              ]);
+            }
+          });
+        }
+      }
+
+      if (!isGrouped) {
+        const top10 = [...targetPool].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+        top10.forEach((item, idx) => pushItemRows(item, idx, ''));
+      } else {
+        const groups = {};
+        targetPool.forEach(item => {
+          const key = item[state.slicer] || 'Не указано';
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(item);
+        });
+
+        for (const [groupName, items] of Object.entries(groups)) {
+          // Строка с группой в отчете
+          aoa.push([`ГРУППА: ${groupName.toUpperCase()}`]);
+          const top10InGroup = [...items].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+          top10InGroup.forEach((item, idx) => pushItemRows(item, idx, groupName.replace(/\s+/g, '_')));
+        }
+      }
+
+      const worksheet = XLSX.utils.aoa_to_sheet(aoa);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Отчет Бестселлеры");
+      XLSX.writeFile(workbook, `Otchet_Bestsellers_${state.targetPlatform}_vs_${state.basePlatform}.xlsx`);
+    }
+
+    /* ==========================================================
+       ГЕНЕРАТОРЫ КАРТОЧЕК
+       ========================================================== */
+
+    function buildHorizontalCardHTML(item, rank, platformName, isAnalog = false) {
+      const platformClass = platformName === 'WB' ? 'border-wb' : (platformName === 'SM' ? 'border-sm' : 'border-ozon');
+      const badgeClass = platformName === 'WB' ? 'badge-wb' : (platformName === 'SM' ? 'badge-sm' : 'badge-ozon');
+      
+      let badgesHTML = '';
+      if (platformName === 'WB') {
+        if (item.original === 'Да') badgesHTML += `<span class="badge-check orig" title="Оригинал">✔</span>`;
+        if (item.doc_check === 'Да') badgesHTML += `<span class="badge-check doc" title="Проверенные документы">✔</span>`;
+      }
+
+      const tags = [item.Gender, item.Season, item.Color, item.Upper_material]
+        .filter(t => t && t !== 'Неизвестно' && t !== 'неизвестно');
+
+      const tagsHTML = tags.map(t => `<span class="tag-chip">${t}</span>`).join('');
+      const imgUrl = item.image_url || 'https://via.placeholder.com/125x165?text=Обувь';
+      const targetUrl = item.url && item.url !== 'Неизвестно' ? item.url : '#';
+      const rankBadgeHTML = !isAnalog ? `<div class="card-rank-badge">#${rank}</div>` : '';
+
+      return `
+        <div class="product-card-h ${platformClass}">
+          <div class="card-img-box">
+            <img src="${imgUrl}" alt="${item.Model_name}" loading="lazy" onerror="this.src='https://via.placeholder.com/125x165?text=Обувь'">
+          </div>
+
+          <div class="card-info-box">
+            ${rankBadgeHTML}
+
+            <div>
+              <div class="card-meta-top">
+                <span class="platform-badge ${badgeClass}">${platformName}</span>
+                <span class="item-id">ID: ${item.id || ''}</span>
+                ${badgesHTML}
+              </div>
+
+              <h3 class="card-title">
+                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">${item.Model_name}</a>
+              </h3>
+              
+              <div class="card-brand-seller">
+                <b>${item.Brand || ''}</b> · <span>${item.Seller || ''}</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="card-metrics-grid">
+                <div class="metric-item">
+                  <span class="metric-label">Оборот</span>
+                  <span class="metric-value">${formatMoney(item.Sales_rub)}</span>
+                  ${formatDeltaBadge(item.Sales_delta_rub)}
+                </div>
+
+                <div class="metric-item">
+                  <span class="metric-label">Продажи</span>
+                  <span class="metric-value">${formatPieces(item.Sales_pcs)}</span>
+                  ${formatDeltaBadge(item.Sales_delta_pcs)}
+                </div>
+
+                <div class="metric-item">
+                  <span class="metric-label">Цена</span>
+                  <span class="metric-value">${Math.round(item.Price || 0).toLocaleString('ru-RU')} ₽</span>
+                  <span style="font-size:10px; color:transparent;">-</span>
+                </div>
+              </div>
+
+              <div class="card-tags">
+                ${tagsHTML}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildVerticalCardHTML(item, rank, platformName, isAnalog = false) {
+      const platformClass = platformName === 'WB' ? 'border-wb' : (platformName === 'SM' ? 'border-sm' : 'border-ozon');
+      const badgeClass = platformName === 'WB' ? 'badge-wb' : (platformName === 'SM' ? 'badge-sm' : 'badge-ozon');
+
+      let badgesHTML = '';
+      if (platformName === 'WB') {
+        if (item.original === 'Да') badgesHTML += `<span class="badge-check orig" title="Оригинал">✔</span>`;
+        if (item.doc_check === 'Да') badgesHTML += `<span class="badge-check doc" title="Проверенные документы">✔</span>`;
+      }
+
+      const imgUrl = item.image_url || 'https://via.placeholder.com/250x160?text=Обувь';
+      const targetUrl = item.url && item.url !== 'Неизвестно' ? item.url : '#';
+      const rankBadgeHTML = !isAnalog ? `<div class="card-v-rank">#${rank}</div>` : '';
+
+      return `
+        <div class="product-card-v ${platformClass}">
+          <div class="card-v-img-box">
+            <img src="${imgUrl}" alt="${item.Model_name}" loading="lazy" onerror="this.src='https://via.placeholder.com/250x160?text=Обувь'">
+            ${rankBadgeHTML}
+          </div>
+
+          <div class="card-v-body">
+            <div>
+              <div class="card-meta-top" style="margin-bottom: 3px;">
+                <span class="platform-badge ${badgeClass}" style="font-size: 9px; padding: 1px 5px;">${platformName}</span>
+                <span class="item-id" style="font-size:9px;">${item.id || ''}</span>
+                ${badgesHTML}
+              </div>
+
+              <h4 class="card-v-title" title="${item.Model_name}">
+                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer">${item.Model_name}</a>
+              </h4>
+
+              <div class="card-v-brand">
+                <b>${item.Brand || ''}</b> · ${item.Seller || ''}
+              </div>
+            </div>
+
+            <div>
+              <div class="card-v-metrics">
+                <div class="metric-item">
+                  <span class="metric-label">Оборот</span>
+                  <span class="metric-value" style="font-size:11px;">${formatMoney(item.Sales_rub)}</span>
+                  ${formatDeltaBadge(item.Sales_delta_rub)}
+                </div>
+
+                <div class="metric-item">
+                  <span class="metric-label">Штук</span>
+                  <span class="metric-value" style="font-size:11px;">${formatPieces(item.Sales_pcs)}</span>
+                  ${formatDeltaBadge(item.Sales_delta_pcs)}
+                </div>
+
+                <div class="metric-item" style="grid-column: span 2;">
+                  <span class="metric-label">Цена</span>
+                  <span class="metric-value" style="font-size:12px;">${Math.round(item.Price || 0).toLocaleString('ru-RU')} ₽</span>
+                </div>
+              </div>
+
+              <div class="card-tags">
+                <span class="tag-chip" style="font-size:9px; padding: 2px 5px;">${item.Gender || ''}</span>
+                <span class="tag-chip" style="font-size:9px; padding: 2px 5px;">${item.Color || ''}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildNoAnalogHTML(basePlatform) {
+      return `
+        <div class="no-analog-card">
+          <div class="no-analog-icon">ⓘ</div>
+          <div class="no-analog-title">Аналог ${basePlatform} не найден</div>
+          <div class="no-analog-desc">Нет совпадений по полу, сезону, типу обуви и цвету</div>
+        </div>
+      `;
+    }
+
+    /* ==========================================================
+       РЕНДЕРИНГ ДАШБОРДА
+       ========================================================== */
+    function renderDashboard() {
+      const container = document.getElementById('renderStage');
+      const allFiltered = getFilteredData();
+
+      let targetPool = allFiltered.filter(i => i.Platform === state.targetPlatform);
+      const basePool = allFiltered.filter(i => i.Platform === state.basePlatform);
+
+      if (state.targetPlatform === 'WB') {
+        if (state.filterOrigWB) targetPool = targetPool.filter(i => i.original === 'Да');
+        if (state.filterDocWB) targetPool = targetPool.filter(i => i.doc_check === 'Да');
+      }
+
+      document.getElementById('sectionHeaderTitle').textContent = `Топ-10 SKU (${state.targetPlatform} vs ${state.basePlatform})`;
+      document.getElementById('targetPlatformBadge').textContent = state.targetPlatform;
+      document.getElementById('basePlatformBadge').textContent = state.basePlatform;
+      document.getElementById('showAnalogLabelText').textContent = `Показать аналог ${state.basePlatform}`;
+
+      // Управление видимостью кнопки "Скачать отчет": показывается строго во вкладке "Таблица"
+      const btnDownload = document.getElementById('btnDownloadExcel');
+      if (state.viewMode === 'table') {
+        btnDownload.style.display = 'inline-flex';
+      } else {
+        btnDownload.style.display = 'none';
+      }
+
+      if (targetPool.length === 0) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 80px 20px; background: #fff; border-radius: 10px; border: 1px solid var(--border-color);">
+            <div style="font-size: 34px; color: var(--text-light); margin-bottom: 10px;">🔍</div>
+            <h3 style="font-size: 16px; font-weight: 800; color: var(--text-main); margin-bottom: 4px;">Товары не найдены</h3>
+            <p style="font-size: 12.5px; color: var(--text-muted);">Попробуйте сбросить фильтры на боковой панели.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const isGrouped = state.slicer && state.slicer !== 'none';
+
+      if (state.viewMode === 'cards') {
+        if (!isGrouped) {
+          renderUngroupedCards(container, targetPool, basePool);
+        } else {
+          renderGroupedCards(container, targetPool, basePool);
+        }
+      } else {
+        if (!isGrouped) {
+          renderUngroupedTable(container, targetPool, basePool);
+        } else {
+          renderGroupedTable(container, targetPool, basePool);
+        }
+      }
+    }
+
+    /* 1. Горизонтальный вид карточек */
+    function renderUngroupedCards(container, targetPool, basePool) {
+      const top10 = [...targetPool].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+      let html = `<div class="comparison-cards-list">`;
+
+      top10.forEach((targetItem, idx) => {
+        const rank = idx + 1;
+        const targetCardHTML = buildHorizontalCardHTML(targetItem, rank, state.targetPlatform, false);
+
+        if (!state.showAnalog) {
+          html += `<div class="comparison-row single-col">${targetCardHTML}</div>`;
+        } else {
+          const analogs = findAnalogs(targetItem, basePool, state.metric);
+          const carouselKey = `h_${targetItem.id || idx}`;
+          const currentIndex = state.carouselIndices[carouselKey] || 0;
+          const safeIndex = Math.min(currentIndex, Math.max(0, analogs.length - 1));
+
+          let analogContentHTML = '';
+          if (analogs.length === 0) {
+            analogContentHTML = buildNoAnalogHTML(state.basePlatform);
+          } else {
+            const currentAnalog = analogs[safeIndex];
+            const analogCardHTML = buildHorizontalCardHTML(currentAnalog, safeIndex + 1, state.basePlatform, true);
+
+            analogContentHTML = `
+              <div class="analog-carousel-h">
+                <button class="carousel-nav-btn" data-action="prev" data-key="${carouselKey}" data-max="${analogs.length}" ${safeIndex === 0 ? 'disabled' : ''}>◄</button>
+                <div class="carousel-stage">
+                  ${analogCardHTML}
+                  <div class="carousel-stage-count">${safeIndex + 1} из ${analogs.length} аналогов</div>
+                </div>
+                <button class="carousel-nav-btn" data-action="next" data-key="${carouselKey}" data-max="${analogs.length}" ${safeIndex === analogs.length - 1 ? 'disabled' : ''}>►</button>
+              </div>
+            `;
+          }
+
+          html += `
+            <div class="comparison-row">
+              ${targetCardHTML}
+              ${analogContentHTML}
+            </div>
+          `;
+        }
+      });
+
+      html += `</div>`;
+      container.innerHTML = html;
+      attachCarouselListeners();
+    }
+
+    /* 2. Группированный вид карточек */
+    function renderGroupedCards(container, targetPool, basePool) {
+      const groups = {};
+      targetPool.forEach(item => {
+        const key = item[state.slicer] || 'Не указано';
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(item);
+      });
+
+      let html = '';
+
+      for (const [groupName, items] of Object.entries(groups)) {
+        const top10InGroup = [...items].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+
+        html += `
+          <div class="group-section">
+            <div class="group-banner">
+              <span>📅 ${groupName.toUpperCase()}</span>
+            </div>
+
+            <div class="group-cards-scroller">
+              <div class="group-cards-track">
+        `;
+
+        top10InGroup.forEach((targetItem, idx) => {
+          const rank = idx + 1;
+          const targetCardHTML = buildVerticalCardHTML(targetItem, rank, state.targetPlatform, false);
+
+          if (!state.showAnalog) {
+            html += `
+              <div class="group-column-unit">
+                ${targetCardHTML}
+              </div>
+            `;
+          } else {
+            const analogs = findAnalogs(targetItem, basePool, state.metric);
+            const carouselKey = `v_${targetItem.id || idx}_${groupName}`;
+            const currentIndex = state.carouselIndices[carouselKey] || 0;
+            const safeIndex = Math.min(currentIndex, Math.max(0, analogs.length - 1));
+
+            let analogVerticalHTML = '';
+            if (analogs.length === 0) {
+              analogVerticalHTML = `
+                <div style="height: 410px;">
+                  ${buildNoAnalogHTML(state.basePlatform)}
+                </div>
+              `;
+            } else {
+              const currentAnalog = analogs[safeIndex];
+              const analogCardHTML = buildVerticalCardHTML(currentAnalog, safeIndex + 1, state.basePlatform, true);
+
+              analogVerticalHTML = `
+                <div class="analog-carousel-v">
+                  <button class="carousel-v-nav-btn" data-action="prev" data-key="${carouselKey}" data-max="${analogs.length}" ${safeIndex === 0 ? 'disabled' : ''}>▲ Предыдущий</button>
+                  ${analogCardHTML}
+                  <div class="carousel-stage-count" style="margin: 2px 0;">${safeIndex + 1} из ${analogs.length} аналогов</div>
+                  <button class="carousel-v-nav-btn" data-action="next" data-key="${carouselKey}" data-max="${analogs.length}" ${safeIndex === analogs.length - 1 ? 'disabled' : ''}>▼ Следующий</button>
+                </div>
+              `;
+            }
+
+            html += `
+              <div class="group-column-unit">
+                ${targetCardHTML}
+                <div class="arrow-separator">▼</div>
+                ${analogVerticalHTML}
+              </div>
+            `;
+          }
+        });
+
+        html += `
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+      attachCarouselListeners();
+    }
+
+    /* 3. Таблица */
+    function renderUngroupedTable(container, targetPool, basePool) {
+      const top10 = [...targetPool].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+
+      let html = `
+        <div class="table-container">
+          <table class="modern-table">
+            <thead>
+              <tr>
+                <th rowspan="2" class="table-rank">#</th>
+                <th colspan="6" class="th-target">Анализируемая платформа (${state.targetPlatform})</th>
+                ${state.showAnalog ? `<th colspan="6" class="th-base">Лучший аналог (${state.basePlatform})</th>` : ''}
+              </tr>
+              <tr>
+                <th class="th-target">Модель / Бренд</th>
+                <th class="th-target" style="text-align:right;">Цена</th>
+                <th class="th-target" style="text-align:right;">Оборот (₽)</th>
+                <th class="th-target" style="text-align:center;">Оборот (%)</th>
+                <th class="th-target" style="text-align:right;">Продажи (шт)</th>
+                <th class="th-target td-target-border" style="text-align:center;">Продажи (%)</th>
+                ${state.showAnalog ? `
+                  <th class="th-base">Модель / Бренд</th>
+                  <th class="th-base" style="text-align:right;">Цена</th>
+                  <th class="th-base" style="text-align:right;">Оборот (₽)</th>
+                  <th class="th-base" style="text-align:center;">Оборот (%)</th>
+                  <th class="th-base" style="text-align:right;">Продажи (шт)</th>
+                  <th class="th-base" style="text-align:center;">Продажи (%)</th>
+                ` : ''}
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      top10.forEach((item, idx) => {
+        let wbBadges = '';
+        if (item.original === 'Да') wbBadges += `<span class="badge-check orig" title="Оригинал">✔</span>`;
+        if (item.doc_check === 'Да') wbBadges += `<span class="badge-check doc" title="Проверенные документы">✔</span>`;
+
+        if (!state.showAnalog) {
+          html += `
+            <tr class="row-target-primary">
+              <td class="table-rank">${idx + 1}</td>
+              <td class="td-target">
+                <div class="table-prod-cell">
+                  <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                  <div class="table-prod-info">
+                    <div class="table-title-row">
+                      ${wbBadges}
+                      <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                    </div>
+                    <span>${item.Brand || ''} · ${item.Gender || ''} · ${item.Color || ''}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+              <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+              <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+              <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+              <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+            </tr>
+          `;
+          return;
+        }
+
+        const analogs = findAnalogs(item, basePool, state.metric);
+
+        if (analogs.length === 0) {
+          html += `
+            <tr class="row-target-primary">
+              <td class="table-rank">${idx + 1}</td>
+              <td class="td-target">
+                <div class="table-prod-cell">
+                  <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                  <div class="table-prod-info">
+                    <div class="table-title-row">
+                      ${wbBadges}
+                      <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                    </div>
+                    <span>${item.Brand || ''} · ${item.Gender || ''} · ${item.Color || ''}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+              <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+              <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+              <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+              <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+              <td colspan="6" class="td-base" style="text-align: center; vertical-align: middle;">
+                <div class="table-no-analog">ⓘ Аналог ${state.basePlatform} не найден</div>
+              </td>
+            </tr>
+          `;
+        } else {
+          analogs.forEach((analog, j) => {
+            const isFirstRow = (j === 0);
+            const rowClass = isFirstRow ? 'row-target-primary' : 'row-analog-sub';
+
+            html += `<tr class="${rowClass}">`;
+
+            if (isFirstRow) {
+              html += `
+                <td class="table-rank">${idx + 1}</td>
+                <td class="td-target">
+                  <div class="table-prod-cell">
+                    <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                    <div class="table-prod-info">
+                      <div class="table-title-row">
+                        ${wbBadges}
+                        <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                      </div>
+                      <span>${item.Brand || ''} · ${item.Gender || ''} · ${item.Color || ''}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+                <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+                <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+                <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+              `;
+            } else {
+              html += `
+                <td class="table-rank"></td>
+                <td class="td-target"></td>
+                <td class="td-target"></td>
+                <td class="td-target"></td>
+                <td class="td-target"></td>
+                <td class="td-target"></td>
+                <td class="td-target td-target-border"></td>
+              `;
+            }
+
+            html += `
+              <td class="td-base">
+                <div class="table-prod-cell">
+                  <img src="${analog.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                  <div class="table-prod-info">
+                    <div class="table-title-row">
+                      <a href="${analog.url || '#'}" target="_blank">${analog.Model_name}</a>
+                    </div>
+                    <span>${analog.Brand || ''} · ${analog.Gender || ''} · ${analog.Color || ''}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="td-base" style="text-align:right; font-weight:800;">${Math.round(analog.Price).toLocaleString('ru-RU')} ₽</td>
+              <td class="td-base" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(analog.Sales_rub)}</td>
+              <td class="td-base" style="text-align:center;">${formatDeltaBadge(analog.Sales_delta_rub)}</td>
+              <td class="td-base" style="text-align:right; font-weight:800;">${formatPieces(analog.Sales_pcs)}</td>
+              <td class="td-base" style="text-align:center;">${formatDeltaBadge(analog.Sales_delta_pcs)}</td>
+            </tr>`;
+          });
+        }
+      });
+
+      html += `
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    /* 4. Группированная Таблица */
+    function renderGroupedTable(container, targetPool, basePool) {
+      const groups = {};
+      targetPool.forEach(item => {
+        const key = item[state.slicer] || 'Не указано';
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(item);
+      });
+
+      let html = `
+        <div class="table-container">
+          <table class="modern-table">
+            <thead>
+              <tr>
+                <th rowspan="2" class="table-rank">#</th>
+                <th colspan="6" class="th-target">Анализируемая платформа (${state.targetPlatform})</th>
+                ${state.showAnalog ? `<th colspan="6" class="th-base">Лучший аналог (${state.basePlatform})</th>` : ''}
+              </tr>
+              <tr>
+                <th class="th-target">Модель / Бренд</th>
+                <th class="th-target" style="text-align:right;">Цена</th>
+                <th class="th-target" style="text-align:right;">Оборот (₽)</th>
+                <th class="th-target" style="text-align:center;">Оборот (%)</th>
+                <th class="th-target" style="text-align:right;">Продажи (шт)</th>
+                <th class="th-target td-target-border" style="text-align:center;">Продажи (%)</th>
+                ${state.showAnalog ? `
+                  <th class="th-base">Модель / Бренд</th>
+                  <th class="th-base" style="text-align:right;">Цена</th>
+                  <th class="th-base" style="text-align:right;">Оборот (₽)</th>
+                  <th class="th-base" style="text-align:center;">Оборот (%)</th>
+                  <th class="th-base" style="text-align:right;">Продажи (шт)</th>
+                  <th class="th-base" style="text-align:center;">Продажи (%)</th>
+                ` : ''}
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      for (const [groupName, items] of Object.entries(groups)) {
+        const top10 = [...items].sort((a, b) => (b[state.metric] || 0) - (a[state.metric] || 0)).slice(0, 10);
+
+        html += `
+          <tr class="table-group-header-row">
+            <td colspan="${state.showAnalog ? 13 : 7}">📅 ГРУППА: ${groupName.toUpperCase()}</td>
+          </tr>
+        `;
+
+        top10.forEach((item, idx) => {
+          let wbBadges = '';
+          if (item.original === 'Да') wbBadges += `<span class="badge-check orig" title="Оригинал">✔</span> `;
+          if (item.doc_check === 'Да') wbBadges += `<span class="badge-check doc" title="Проверенные документы">✔</span>`;
+
+          if (!state.showAnalog) {
+            html += `
+              <tr class="row-target-primary">
+                <td class="table-rank">${idx + 1}</td>
+                <td class="td-target">
+                  <div class="table-prod-cell">
+                    <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                    <div class="table-prod-info">
+                      <div class="table-title-row">
+                        ${wbBadges}
+                        <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                      </div>
+                      <span>${item.Brand || ''} · ${item.Color || ''}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+                <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+                <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+                <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+              </tr>
+            `;
+            return;
+          }
+
+          const analogs = findAnalogs(item, basePool, state.metric);
+
+          if (analogs.length === 0) {
+            html += `
+              <tr class="row-target-primary">
+                <td class="table-rank">${idx + 1}</td>
+                <td class="td-target">
+                  <div class="table-prod-cell">
+                    <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                    <div class="table-prod-info">
+                      <div class="table-title-row">
+                        ${wbBadges}
+                        <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                      </div>
+                      <span>${item.Brand || ''} · ${item.Color || ''}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+                <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+                <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+                <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+                <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+                <td colspan="6" class="td-base" style="text-align: center; vertical-align: middle;">
+                  <div class="table-no-analog">ⓘ Аналог ${state.basePlatform} не найден</div>
+                </td>
+              </tr>
+            `;
+          } else {
+            analogs.forEach((analog, j) => {
+              const isFirstRow = (j === 0);
+              const rowClass = isFirstRow ? 'row-target-primary' : 'row-analog-sub';
+
+              html += `<tr class="${rowClass}">`;
+
+              if (isFirstRow) {
+                html += `
+                  <td class="table-rank">${idx + 1}</td>
+                  <td class="td-target">
+                    <div class="table-prod-cell">
+                      <img src="${item.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                      <div class="table-prod-info">
+                        <div class="table-title-row">
+                          ${wbBadges}
+                          <a href="${item.url || '#'}" target="_blank">${item.Model_name}</a>
+                        </div>
+                        <span>${item.Brand || ''} · ${item.Color || ''}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="td-target" style="text-align:right; font-weight:800;">${Math.round(item.Price).toLocaleString('ru-RU')} ₽</td>
+                  <td class="td-target" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(item.Sales_rub)}</td>
+                  <td class="td-target" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_rub)}</td>
+                  <td class="td-target" style="text-align:right; font-weight:800;">${formatPieces(item.Sales_pcs)}</td>
+                  <td class="td-target td-target-border" style="text-align:center;">${formatDeltaBadge(item.Sales_delta_pcs)}</td>
+                `;
+              } else {
+                html += `
+                  <td class="table-rank"></td>
+                  <td class="td-target"></td>
+                  <td class="td-target"></td>
+                  <td class="td-target"></td>
+                  <td class="td-target"></td>
+                  <td class="td-target"></td>
+                  <td class="td-target td-target-border"></td>
+                `;
+              }
+
+              html += `
+                <td class="td-base">
+                  <div class="table-prod-cell">
+                    <img src="${analog.image_url || ''}" class="table-prod-img" alt="" onerror="this.style.display='none'">
+                    <div class="table-prod-info">
+                      <div class="table-title-row">
+                        <a href="${analog.url || '#'}" target="_blank">${analog.Model_name}</a>
+                      </div>
+                      <span>${analog.Brand || ''} · ${analog.Color || ''}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="td-base" style="text-align:right; font-weight:800;">${Math.round(analog.Price).toLocaleString('ru-RU')} ₽</td>
+                <td class="td-base" style="text-align:right; font-weight:800; color: var(--text-main);">${formatMoney(analog.Sales_rub)}</td>
+                <td class="td-base" style="text-align:center;">${formatDeltaBadge(analog.Sales_delta_rub)}</td>
+                <td class="td-base" style="text-align:right; font-weight:800;">${formatPieces(analog.Sales_pcs)}</td>
+                <td class="td-base" style="text-align:center;">${formatDeltaBadge(analog.Sales_delta_pcs)}</td>
+              </tr>`;
+            });
+          }
+        });
+      }
+
+      html += `
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      container.innerHTML = html;
+    }
+
+    /* ==========================================================
+       НАВИГАЦИЯ КАРУСЕЛЕЙ И СОБЫТИЯ
+       ========================================================== */
+    function attachCarouselListeners() {
+      const buttons = document.querySelectorAll('.carousel-nav-btn, .carousel-v-nav-btn');
+      buttons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const action = btn.dataset.action;
+          const key = btn.dataset.key;
+          const max = parseInt(btn.dataset.max, 10);
+
+          let cur = state.carouselIndices[key] || 0;
+          if (action === 'prev' && cur > 0) {
+            cur--;
+          } else if (action === 'next' && cur < max - 1) {
+            cur++;
+          }
+          state.carouselIndices[key] = cur;
+          renderDashboard();
+        });
+      });
+    }
+
+    function initEventHandlers() {
+      document.getElementById('metricSelector').addEventListener('change', (e) => {
+        state.metric = e.target.value;
+        renderDashboard();
+      });
+
+      document.getElementById('platformTargetSelector').addEventListener('change', (e) => {
+        state.targetPlatform = e.target.value;
+        renderDashboard();
+      });
+
+      document.getElementById('platformBaseSelector').addEventListener('change', (e) => {
+        state.basePlatform = e.target.value;
+        renderDashboard();
+      });
+
+      document.getElementById('slicerSelector').addEventListener('change', (e) => {
+        state.slicer = e.target.value;
+        renderDashboard();
+      });
+
+      document.getElementById('showAnalogToggle').addEventListener('change', (e) => {
+        state.showAnalog = e.target.checked;
+        renderDashboard();
+      });
+
+      document.getElementById('filterOrigToggle').addEventListener('change', (e) => {
+        state.filterOrigWB = e.target.checked;
+        renderDashboard();
+      });
+
+      document.getElementById('filterDocToggle').addEventListener('change', (e) => {
+        state.filterDocWB = e.target.checked;
+        renderDashboard();
+      });
+
+      document.getElementById('btnDownloadExcel').addEventListener('click', () => {
+        downloadExcelReport();
+      });
+
+      const btnViewCards = document.getElementById('btnViewCards');
+      const btnViewTable = document.getElementById('btnViewTable');
+
+      btnViewCards.addEventListener('click', () => {
+        state.viewMode = 'cards';
+        btnViewCards.classList.add('active');
+        btnViewTable.classList.remove('active');
+        renderDashboard();
+      });
+
+      btnViewTable.addEventListener('click', () => {
+        state.viewMode = 'table';
+        btnViewTable.classList.add('active');
+        btnViewCards.classList.remove('active');
+        renderDashboard();
+      });
+
+      document.querySelectorAll('.dim-filter').forEach(select => {
+        select.addEventListener('change', (e) => {
+          const col = e.target.dataset.col;
+          state.dimFilters[col] = e.target.value;
+          renderDashboard();
+        });
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', () => {
+        state.targetPlatform = "WB";
+        state.basePlatform = "SM";
+        state.metric = "Sales_rub";
+        state.slicer = "none";
+        state.showAnalog = true;
+        state.viewMode = "cards";
+        state.filterOrigWB = false;
+        state.filterDocWB = false;
+        state.carouselIndices = {};
+
+        for (const key in state.dimFilters) {
+          state.dimFilters[key] = "Все";
+        }
+
+        document.getElementById('platformTargetSelector').value = "WB";
+        document.getElementById('platformBaseSelector').value = "SM";
+        document.getElementById('metricSelector').value = "Sales_rub";
+        document.getElementById('slicerSelector').value = "none";
+        document.getElementById('showAnalogToggle').checked = true;
+        document.getElementById('filterOrigToggle').checked = false;
+        document.getElementById('filterDocToggle').checked = false;
+
+        btnViewCards.classList.add('active');
+        btnViewTable.classList.remove('active');
+
+        document.querySelectorAll('.dim-filter').forEach(s => s.value = "Все");
+
+        renderDashboard();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initEventHandlers();
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
