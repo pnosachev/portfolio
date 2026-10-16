@@ -68,6 +68,17 @@
             cursor: grabbing !important;
             cursor: -webkit-grabbing !important;
         }
+
+        /* Анимация точек печати в чате */
+        @keyframes bounce-dot {
+            0%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-4px); }
+        }
+        .typing-dot {
+            animation: bounce-dot 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
     </style>
 </head>
 <body class="bg-slate-900 text-slate-300 antialiased min-h-screen selection:bg-brand-500 selection:text-white">
@@ -83,9 +94,25 @@
                 <img src="photo-199596712.jpg" alt="Носачев Павел Игоревич" class="relative w-32 h-32 md:w-40 md:h-40 object-cover rounded-2xl border-2 border-slate-700 shadow-2xl transition-transform duration-500 group-hover:scale-[1.02]">
             </div>
             
-            <div class="text-center md:text-left space-y-3">
-                <h1 class="text-3xl md:text-4xl font-bold text-white tracking-tight">Носачев Павел Игоревич</h1>
-                <h2 class="text-base md:text-lg font-medium text-brand-400">Системный аналитик / Бизнес-аналитик / Аналитик данных</h2>
+            <div class="text-center md:text-left space-y-4 flex-1">
+                <div class="space-y-2">
+                    <h1 class="text-3xl md:text-4xl font-bold text-white tracking-tight">Носачев Павел Игоревич</h1>
+                    <h2 class="text-base md:text-lg font-medium text-brand-400">Системный аналитик / Бизнес-аналитик / Аналитик данных</h2>
+                </div>
+
+                <!-- Кнопки действий: ссылка на hh.ru и вызов чат-бота -->
+                <div class="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
+                    <a href="https://hh.ru/resume/68b23e93ff09c8a3510039ed1f785571645437" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/60 font-medium text-sm transition-all duration-300 hover:-translate-y-0.5 shadow-lg shadow-red-950/20">
+                        <span class="w-5 h-5 rounded-full bg-red-600 text-white font-bold text-[10px] flex items-center justify-center tracking-tighter">hh</span>
+                        Резюме на hh.ru
+                        <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+
+                    <button onclick="toggleChat(true)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 border border-brand-500/30 hover:border-brand-500/60 font-medium text-sm transition-all duration-300 hover:-translate-y-0.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                        Спросить бота о резюме
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -120,7 +147,7 @@
                 <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">JDA/Blue Yonder</span>
                 <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">Jira</span>
                 <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">Confluence</span>
-                <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">draw.io</span>
+                <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">draw.io и Figma</span>
                 <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">Excel (формулы,сводные таблицы, Power Pivot, OLAP/DWH)</span>
                 <span class="px-4 py-2 bg-slate-800/80 rounded-lg text-sm text-slate-200 font-medium border border-slate-700 hover:border-brand-400 hover:text-brand-400 transition-all duration-300 cursor-default hover:-translate-y-1 hover:shadow-lg hover:shadow-brand-500/20">PowerPoint</span>
             </div>
@@ -139,7 +166,7 @@
                 <!-- Карточка 1 -->
                 <div class="bg-slate-800/40 p-6 rounded-2xl border border-slate-700/50 hover:border-brand-500/50 transition-colors flex flex-col h-full">
                     <span class="text-brand-400 font-bold block mb-2 text-sm">2022 — 2023</span>
-                    <h4 class="text-white font-medium text-lg mb-2">Data Science</h4>
+                    <h4 class="text-white font-medium text-lg mb-2">Data Science (Специалист по большим данным)</h4>
                     <p class="text-sm text-slate-400 flex-1">СберУниверситет</p>
                     <div class="mt-6">
                         <span class="inline-block text-xs font-semibold px-3 py-1.5 bg-slate-700/50 text-slate-300 rounded border border-slate-600/50">Повышение квалификации</span>
@@ -344,9 +371,9 @@
                         </div>
                         <span class="text-xs font-semibold px-2 py-1 bg-slate-700/50 text-slate-300 rounded border border-slate-600">PDF</span>
                     </div>
-                    <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Концепция MVP</h4>
+                    <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Концепция MVP Space Planning Advanced</h4>
                     <p class="text-sm text-slate-400 flex-1 mb-6">
-                        План замены старого десктопного решения JDA на современный веб-портал с использованием React и Three.js при сохранении базы данных Oracle 19c.
+                        Архитектурный план модульной замены старого десктопного решения JDA на современный веб-портал с использованием React и Three.js при сохранении базы данных Oracle 19c.
                     </p>
                     <div class="flex flex-wrap gap-2 mt-auto">
                         <span class="text-[10px] font-medium px-2 py-1 bg-slate-900/50 text-slate-400 rounded">Аналитика</span>
@@ -362,9 +389,9 @@
                         </div>
                         <span class="text-xs font-semibold px-2 py-1 bg-slate-700/50 text-slate-300 rounded border border-slate-600">PDF</span>
                     </div>
-                    <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Спецификация требований</h4>
+                    <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Алгоритм автоматического сжатия</h4>
                     <p class="text-sm text-slate-400 flex-1 mb-6">
-                        Техническое задание (ТЗ) описывающее разработку новой функции по сжатию товаров на планограмме. Документ включает подробный алгоритм работы, изменения в интерфейсе и примеры расчетов.
+                        Системные требования для реализации логики сжатия планограмм со стилем выкладки в виде единиц. Описан итеративный алгоритм применения коэффициентов от 3% до 12%.
                     </p>
                     <div class="flex flex-wrap gap-2 mt-auto">
                         <span class="text-[10px] font-medium px-2 py-1 bg-slate-900/50 text-slate-400 rounded">SRS</span>
@@ -382,7 +409,7 @@
                     </div>
                     <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Backend Data Flow</h4>
                     <p class="text-sm text-slate-400 flex-1 mb-6">
-                        Блок-схема, описывающая внутреннюю логику системы (backend) для обработки и пересчёта данных о продажах.
+                        Схема экспорта из drawio, визуализирующая архитектуру потоков данных бэкенда для сложного расчета планограмм.
                     </p>
                     <div class="flex flex-wrap gap-2 mt-auto">
                         <span class="text-[10px] font-medium px-2 py-1 bg-slate-900/50 text-slate-400 rounded">drawio</span>
@@ -390,7 +417,7 @@
                     </div>
                 </a>
 
-                <!-- Аналитический Dashboard (АКЦЕНТ) -->
+                <!-- Аналитический Dashboard -->
                 <a href="dashboard.html" target="_blank" class="md:col-span-2 group relative bg-gradient-to-br from-slate-800/50 to-slate-800/20 border border-slate-700/50 rounded-2xl p-6 flex flex-col hover:border-emerald-500/50 hover:-translate-y-1 hover:shadow-[0_10px_30px_-10px_rgba(16,185,129,0.15)] transition-all duration-300 overflow-hidden">
                     <div class="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-colors"></div>
                     
@@ -402,7 +429,7 @@
                     </div>
                     <h4 class="text-2xl font-bold text-white mb-3 group-hover:text-emerald-400 transition-colors relative z-10">Аналитический Dashboard</h4>
                     <p class="text-slate-400 flex-1 mb-8 max-w-xl relative z-10 leading-relaxed">
-                        Прототип дашборда. Макет объединяет 5 независимых HTML-файлов единого пользовательского интерфейса для мониторинга маркетплейсов.
+                        Комплексный прототип модульного дашборда. Макет объединяет 5 независимых HTML-файлов в единый бесшовный пользовательский интерфейс для мониторинга коммерческих показателей.
                     </p>
                     <div class="flex flex-wrap gap-2 mt-auto relative z-10">
                         <span class="text-xs font-medium px-3 py-1.5 bg-slate-900/80 text-emerald-400 border border-slate-700 rounded-lg">HTML</span>
@@ -411,7 +438,7 @@
                     </div>
                 </a>
 
-                <!-- Интерактивный рендерер флорпланов (Стандартный размер) -->
+                <!-- Интерактивный рендерер флорпланов -->
                 <a href="Interactive_Prototype_Floor_Plan_Renderer_v3.html" target="_blank" class="group relative bg-slate-800/30 border border-slate-700/50 rounded-2xl p-6 flex flex-col hover:bg-slate-800/60 hover:border-brand-500/50 hover:-translate-y-1 hover:shadow-[0_10px_30px_-10px_rgba(6,182,212,0.15)] transition-all duration-300">
                     <div class="flex justify-between items-start mb-4">
                         <div class="w-10 h-10 rounded-lg bg-brand-500/10 flex items-center justify-center text-brand-400">
@@ -421,7 +448,7 @@
                     </div>
                     <h4 class="text-lg font-bold text-white mb-2 group-hover:text-brand-400 transition-colors">Интерактивный рендерер флорпланов</h4>
                     <p class="text-sm text-slate-400 flex-1 mb-6">
-                        Прототип на базе React для визуализации торгового зала. С функциями масштабирования и управления слоями.
+                        Высокопроизводительный прототип на базе React для визуализации торгового зала. С функциями масштабирования и управления слоями.
                     </p>
                     <div class="flex flex-wrap gap-2 mt-auto">
                         <span class="text-[10px] font-medium px-2 py-1 bg-slate-900/50 text-slate-400 rounded">React</span>
@@ -434,6 +461,69 @@
         </section>
 
     </main>
+
+    <!-- ВИДЖЕТ ЧАТ-БОТА ПО РЕЗЮМЕ -->
+    <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+        
+        <!-- Окно чата -->
+        <div id="chat-window" class="hidden w-[90vw] sm:w-[400px] h-[520px] bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden mb-4 transition-all duration-300">
+            
+            <!-- Шапка чата -->
+            <div class="px-5 py-4 bg-slate-800/90 border-b border-slate-700/60 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <div class="w-9 h-9 rounded-xl bg-brand-500/20 border border-brand-500/40 flex items-center justify-center text-brand-400 font-bold text-sm">
+                            AI
+                        </div>
+                        <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-slate-800"></span>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-white leading-tight">Ассистент по резюме</h4>
+                        <p class="text-[11px] text-slate-400">Отвечаю на вопросы об опыте Павла</p>
+                    </div>
+                </div>
+                <button onclick="toggleChat(false)" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-700/50 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- История сообщений -->
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto custom-scrollbar space-y-4 text-sm">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-brand-500/20 border border-brand-500/30 flex items-center justify-center text-brand-400 text-xs font-bold shrink-0 mt-0.5">AI</div>
+                    <div class="bg-slate-800/80 border border-slate-700/50 text-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 leading-relaxed">
+                        Приветствую! Я виртуальный ассистент Павла. Готов рассказать про его опыт в системном и бизнес-анализе, навыки работы с ИИ, стек технологий или проекты. Выберите тему ниже или напишите свой вопрос:
+                    </div>
+                </div>
+            </div>
+
+            <!-- Быстрые кнопки вопросов -->
+            <div class="px-4 py-2.5 bg-slate-800/40 border-t border-slate-800 flex gap-2 overflow-x-auto custom-scrollbar">
+                <button onclick="askBot('Опыт с ИИ и RAG')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Опыт с ИИ и RAG</button>
+                <button onclick="askBot('Стек технологий')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Стек технологий</button>
+                <button onclick="askBot('Опыт в X5 Tech')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Опыт в X5 Tech</button>
+                <button onclick="askBot('Опыт в О’КЕЙ')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Опыт в О’КЕЙ</button>
+                <button onclick="askBot('Проекты в портфолио')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Проекты</button>
+                <button onclick="askBot('Образование')" class="shrink-0 text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-brand-500/20 text-brand-400 border border-slate-700 hover:border-brand-500/50 transition-colors">Образование</button>
+            </div>
+
+            <!-- Поле ввода -->
+            <form id="chat-form" onsubmit="handleChatSubmit(event)" class="p-3 bg-slate-800/90 border-t border-slate-700/60 flex items-center gap-2">
+                <input id="chat-input" type="text" placeholder="Задайте вопрос по резюме..." autocomplete="off" class="flex-1 bg-slate-900 text-white text-sm rounded-xl px-4 py-2.5 border border-slate-700 focus:outline-none focus:border-brand-500 transition-colors">
+                <button type="submit" class="p-2.5 bg-brand-500 hover:bg-brand-400 text-slate-950 font-bold rounded-xl transition-colors shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                </button>
+            </form>
+        </div>
+
+        <!-- Кнопка открытия чата -->
+        <button id="chat-toggle-btn" onclick="toggleChat()" class="group relative flex items-center gap-3 bg-gradient-to-r from-brand-500 to-blue-600 text-white font-semibold px-5 py-3.5 rounded-full shadow-[0_0_25px_rgba(6,182,212,0.4)] hover:shadow-[0_0_35px_rgba(6,182,212,0.6)] hover:scale-105 transition-all duration-300">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+            <span class="text-sm">Чат по резюме</span>
+            <span class="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-900 animate-ping"></span>
+            <span class="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-slate-900"></span>
+        </button>
+    </div>
 
     <!-- Скрипты инициализации -->
     <script>
@@ -496,6 +586,119 @@
                 });
             }
         });
+
+        // Логика работы чат-бота по резюме
+        function toggleChat(forceState) {
+            const chatWindow = document.getElementById('chat-window');
+            const isHidden = chatWindow.classList.contains('hidden');
+            const shouldOpen = forceState !== undefined ? forceState : isHidden;
+
+            if (shouldOpen) {
+                chatWindow.classList.remove('hidden');
+                document.getElementById('chat-input').focus();
+            } else {
+                chatWindow.classList.add('hidden');
+            }
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const query = input.value.trim();
+            if (!query) return;
+            input.value = '';
+            askBot(query);
+        }
+
+        function askBot(query) {
+            const messagesContainer = document.getElementById('chat-messages');
+
+            // Добавление сообщения пользователя
+            const userMsg = document.createElement('div');
+            userMsg.className = 'flex justify-end';
+            userMsg.innerHTML = `
+                <div class="bg-brand-500 text-slate-950 font-medium rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[80%] leading-relaxed">
+                    ${escapeHtml(query)}
+                </div>
+            `;
+            messagesContainer.appendChild(userMsg);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            // Индикатор набора текста
+            const typingIndicator = document.createElement('div');
+            typingIndicator.className = 'flex items-start gap-2.5';
+            typingIndicator.innerHTML = `
+                <div class="w-7 h-7 rounded-lg bg-brand-500/20 border border-brand-500/30 flex items-center justify-center text-brand-400 text-xs font-bold shrink-0 mt-0.5">AI</div>
+                <div class="bg-slate-800/80 border border-slate-700/50 rounded-2xl rounded-tl-sm px-4 py-3.5 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot"></span>
+                    <span class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot"></span>
+                    <span class="w-1.5 h-1.5 bg-brand-400 rounded-full typing-dot"></span>
+                </div>
+            `;
+            messagesContainer.appendChild(typingIndicator);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            // Генерация ответа с небольшой задержкой
+            setTimeout(() => {
+                typingIndicator.remove();
+                const replyText = getBotResponse(query);
+                const botMsg = document.createElement('div');
+                botMsg.className = 'flex items-start gap-2.5';
+                botMsg.innerHTML = `
+                    <div class="w-7 h-7 rounded-lg bg-brand-500/20 border border-brand-500/30 flex items-center justify-center text-brand-400 text-xs font-bold shrink-0 mt-0.5">AI</div>
+                    <div class="bg-slate-800/80 border border-slate-700/50 text-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 leading-relaxed max-w-[85%]">
+                        ${replyText}
+                    </div>
+                `;
+                messagesContainer.appendChild(botMsg);
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            }, 500);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // База знаний бота по резюме Павла
+        function getBotResponse(rawQuery) {
+            const q = rawQuery.toLowerCase();
+
+            if (q.includes('ии') || q.includes('ai') || q.includes('rag') || q.includes('mcp') || q.includes('агент') || q.includes('langflow')) {
+                return 'У Павла солидный практический опыт работы с искусственным интеллектом: он собирает и настраивает AI-агентов на базе RAG с памятью (в том числе в Langflow), подключает корпоративные базы знаний Confluence и Kaiten через MCP, адаптирует документацию и изображения для корректного чтения агентами, а также создает с помощью ИИ рабочие веб-прототипы и дашборды.';
+            }
+
+            if (q.includes('стек') || q.includes('навык') || q.includes('инструмент') || q.includes('sql') || q.includes('python') || q.includes('умеет')) {
+                return 'Основной стек Павла: <b>Python, Oracle SQL, PL/SQL, MS SQL, Power BI, JDA/Blue Yonder</b>. Для управления задачами и проектирования активно использует Jira, Kaiten, Confluence, draw.io и Figma. Также на продвинутом уровне владеет Excel (сводные таблицы, Power Pivot, OLAP/DWH).';
+            }
+
+            if (q.includes('x5') || q.includes('х5') || q.includes('консультант') || q.includes('последн') || q.includes('текущ')) {
+                return 'В <b>X5 Tech</b> (февраль 2023 — июль 2026) Павел работал Старшим консультантом. Он отвечал за сбор и формализацию требований для связки JDA Space & Floor Planning, Oracle SQL и C#/VB6, координировал команду из 6 человек в Kaiten, вел 3-ю линию поддержки и внедрил AI-агентов для автоматизации поиска по требованиям.';
+            }
+
+            if (q.includes('окей') || q.includes('о’кей') || q.includes('о`кей') || q.includes('контроллинг') || q.includes('кластеризац')) {
+                return 'В сети <b>О’КЕЙ</b> Павел работал более 6 лет (с 2016 по 2023 год), пройдя путь от менеджера по планограммированию до старшего аналитика. Ключевые достижения: централизация системы кластеризации ассортимента для 79 магазинов и 74 категорий, сопровождение миграции интеграций с AX4 на DAX12, перевод отчетности в BI-среду и оптимизация SQL-запросов.';
+            }
+
+            if (q.includes('образован') || q.includes('вуз') || q.includes('универ') || q.includes('диплом') || q.includes('курс') || q.includes('сбер')) {
+                return 'Высшее образование: <b>РГЭУ (РИНХ)</b>, факультет коммерции и маркетинга (2010–2015, диплом с отличием). В 2022–2023 годах прошел повышение квалификации в <b>СберУниверситете</b> по направлению Data Science (Специалист по большим данным).';
+            }
+
+            if (q.includes('проект') || q.includes('портфолио') || q.includes('дашборд') || q.includes('dashboard') || q.includes('mvp') || q.includes('флорплан')) {
+                return 'В портфолио представлены 5 ключевых работ:<br>1. <b>Аналитический Dashboard</b> — модульная система из 5 экранов для сравнения маркетплейсов и сетей.<br>2. <b>Концепция MVP Space Planning</b> — план миграции из JDA в веб (React + Three.js).<br>3. <b>SRS алгоритма автосжатия</b> — системные требования для генератора планограмм.<br>4. <b>Backend Data Flow</b> — схема расчета в drawio.<br>5. <b>Рендерер флорпланов</b> — прототип на React и Canvas.';
+            }
+
+            if (q.includes('hh') || q.includes('резюме') || q.includes('контакт') || q.includes('связат') || q.includes('ссылк')) {
+                return 'Полное резюме Павла доступно на <a href="https://hh.ru/resume/68b23e93ff09c8a3510039ed1f785571645437" target="_blank" class="text-brand-400 underline hover:text-brand-300">hh.ru по этой ссылке</a>. Там же можно связаться с ним напрямую.';
+            }
+
+            if (q.includes('ритейл') || q.includes('мерч') || q.includes('связной') || q.includes('м.видео') || q.includes('эльдорадо') || q.includes('опыт')) {
+                return 'Общий профильный опыт Павла в ритейле и ИТ превышает 12 лет. Он начинал с разработки форматов магазинов и планограммирования в «М.Видео-Эльдорадо» и «Связном», затем развивал системы управления торговым пространством и аналитику в «О’КЕЙ», а в X5 Tech сосредоточился на системном и бизнес-анализе корпоративных решений и внедрении ИИ.';
+            }
+
+            return 'Я могу подробно рассказать про <b>опыт работы в X5 Tech и О’КЕЙ</b>, <b>стек технологий (SQL, Python, JDA, BI)</b>, <b>навыки создания AI-агентов (RAG, MCP)</b>, <b>образование</b> или <b>проекты в портфолио</b>. О чем именно вам рассказать? Также вы можете открыть <a href="https://hh.ru/resume/68b23e93ff09c8a3510039ed1f785571645437" target="_blank" class="text-brand-400 underline">полное резюме на hh.ru</a>.';
+        }
     </script>
 </body>
 </html>
