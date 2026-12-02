@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Управление дистрибуцией SKU и кластерами ассортимента</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS для чтения и генерации .xlsx / .xlsm -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .screen-panel {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .dropzone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+
+  <!-- ==================== ШАПКА И НАВИГАЦИЯ ПО 4 ЭКРАНАМ ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
+        <!-- Бренд -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Дистрибуция SKU и кластеры</h1>
+            <p class="text-xs text-slate-500">Ротация матрицы по принципу «матрёшки» (A ⊂ B ⊂ C ⊂ D ⊂ E)</p>
+          </div>
+        </div>
+
+        <!-- Степпер -->
+        <nav aria-label="Шаги процесса" class="flex items-center overflow-x-auto pb-1 lg:pb-0 gap-1 sm:gap-2">
+          <button type="button" onclick="navigateToStep(1)" id="step-btn-1" class="step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            <span class="step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">1</span>
+            <span>Загрузка и контроль</span>
+          </button>
+          <span class="text-slate-300 select-none">›</span>
+          <button type="button" onclick="navigateToStep(2)" id="step-btn-2" class="step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            <span class="step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">2</span>
+            <span>Параметры расчёта</span>
+          </button>
+          <span class="text-slate-300 select-none">›</span>
+          <button type="button" onclick="navigateToStep(3)" id="step-btn-3" class="step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            <span class="step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">3</span>
+            <span>Согласование</span>
+          </button>
+          <span class="text-slate-300 select-none">›</span>
+          <button type="button" onclick="navigateToStep(4)" id="step-btn-4" class="step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap">
+            <span class="step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">4</span>
+            <span>Итоговые выгрузки</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ОСНОВНАЯ ОБЛАСТЬ ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ========================================================== -->
+    <!-- ЭКРАН 1. ЗАГРУЗКА ФАЙЛА И КОНТРОЛЬ КАЧЕСТВА                -->
+    <!-- ========================================================== -->
+    <section id="screen-1" class="screen-panel space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Экран 1. Загрузка файла и контроль качества</h2>
+          <p class="text-sm text-slate-500 mt-1">
+            Загрузите файл Excel (.xlsx / .xlsm) с 5 листами: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">Правила_кластеров</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">Матрица</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">ТК</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">SKU</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded text-xs">Продажи_28д</code>.
+          </p>
+        </div>
+        <!-- Демо-кнопки на реальных данных S101–S120 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="loadDemoWorkbook(false)" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Загрузить демо (валидный)
+          </button>
+          <button type="button" onclick="loadDemoWorkbook(true)" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+            Загрузить демо (ошибка продаж S104/S108)
+          </button>
+        </div>
+      </div>
+
+      <!-- Сетка: Загрузка файла + Режим загрузки -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Drag & Drop -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 rounded-2xl p-8 text-center transition cursor-pointer">
+            <input type="file" id="excelFileInput" accept=".xlsx,.xlsm,.xls" class="hidden" />
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+            </div>
+            <p class="text-base font-semibold text-slate-800">Перетащите Excel-файл сюда или нажмите для выбора</p>
+            <p class="text-xs text-slate-500 mt-1.5">Поддерживаются широкие форматы <span class="font-medium text-slate-700">Матрица (sku_01..sku_20)</span> и <span class="font-medium text-slate-700">Продажи_28д (units_per_store_A..E)</span>.</p>
+            <button type="button" onclick="event.stopPropagation(); document.getElementById('excelFileInput').click();" class="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+              Выбрать файл (.xlsx / .xlsm)
+            </button>
+          </div>
+
+          <!-- Информация о загруженном файле -->
+          <div id="fileInfoCard" class="hidden mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 font-bold text-xs">
+                XLSX
+              </div>
+              <div class="min-w-0">
+                <p id="fileInfoName" class="text-sm font-semibold text-slate-900 truncate">—</p>
+                <p id="fileInfoMeta" class="text-xs text-slate-500 mt-0.5">—</p>
+              </div>
+            </div>
+            <div id="fileInfoBadge" class="shrink-0"></div>
+          </div>
+        </div>
+
+        <!-- Режим загрузки и история базы -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide">Режим загрузки</h3>
+              <span id="dbHistoryCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">В базе: 0</span>
+            </div>
+            <div class="space-y-2.5">
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/40">
+                <input type="radio" name="uploadMode" value="append" checked onchange="handleUploadModeChange(this)" class="mt-0.5 w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Добавить к существующим</span>
+                  <span class="block text-xs text-slate-500 mt-0.5">Сохраняет историю прошлых загрузок для аудита и калибровки.</span>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-amber-300 cursor-pointer transition bg-slate-50/50 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50/40">
+                <input type="radio" name="uploadMode" value="overwrite" onchange="handleUploadModeChange(this)" class="mt-0.5 w-4 h-4 text-amber-600 focus:ring-amber-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Перезаписать данные</span>
+                  <span class="block text-xs text-slate-500 mt-0.5">Заменяет накопленные срезы текущей загрузкой.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">История загрузок</p>
+              <button type="button" onclick="resetUploadHistory()" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition cursor-pointer" title="Сбросить историю для тестирования">
+                Сбросить историю
+              </button>
+            </div>
+            <ul id="dbHistoryList" class="space-y-1.5 text-xs text-slate-600 max-h-28 overflow-y-auto"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Панель 5 автоматических проверок -->
+      <div id="validationPanel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Результаты автоматического контроля качества (5 проверок)</h3>
+            <p id="validationSummaryText" class="text-xs text-slate-500 mt-0.5">—</p>
+          </div>
+          <div id="validationGlobalStatus"></div>
+        </div>
+        <div id="validationChecksContainer" class="divide-y divide-slate-200"></div>
+      </div>
+
+      <!-- Нижняя панель Шага 1 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <p id="step1Hint" class="text-xs sm:text-sm text-slate-500">Загрузите файл Excel или выберите демо-набор для запуска проверок.</p>
+        <button type="button" id="btnStep1Continue" disabled onclick="proceedFromStep1()" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed transition cursor-pointer">
+          <span>Продолжить</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- ЭКРАН 2. ПАРАМЕТРЫ РАСЧЁТА                                 -->
+    <!-- ========================================================== -->
+    <section id="screen-2" class="screen-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Экран 2. Параметры расчёта</h2>
+          <p class="text-sm text-slate-500 mt-1">Задайте границы пересмотра, правило замен, работу с новинками и дисконт прогноза.</p>
+        </div>
+        <div id="datasetStatsBadges" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Левая колонка -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- 1. Размещение новинок -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  Размещение новинок
+                  <span id="newSkuCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">0 поз.</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">Включает позиции с флагом <code class="bg-slate-100 px-1 rounded">is_new = ИСТИНА</code> в кандидаты на ввод.</p>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input type="checkbox" id="paramIncludeNew" class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+              </label>
+            </div>
+            <div id="newSkuDisabledNotice" class="hidden mt-3 p-3 rounded-xl bg-slate-100 text-slate-600 text-xs flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+              Пункт заблокирован: в листе SKU отсутствуют позиции с признаком <strong>is_new = ИСТИНА</strong>.
+            </div>
+          </div>
+
+          <!-- 2. Границы пересмотра -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Границы пересмотра</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Выберите один или несколько переходов расширения дистрибуции (по умолчанию C→B).</p>
+              </div>
+              <button type="button" onclick="toggleAllTransitions()" id="btnToggleAllTransitions" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 transition cursor-pointer">
+                Выбрать все
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <label class="transition-card flex flex-col items-center justify-center p-3.5 rounded-xl border-2 border-slate-200 cursor-pointer transition">
+                <input type="checkbox" value="B→A" onchange="syncTransitionCardStyles()" class="sr-only transition-checkbox" />
+                <span class="text-base font-bold text-slate-900">B → A</span>
+                <span class="text-[11px] text-slate-500 mt-0.5">Вход в кластер A</span>
+              </label>
+              <label class="transition-card flex flex-col items-center justify-center p-3.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/40 cursor-pointer transition">
+                <input type="checkbox" value="C→B" checked onchange="syncTransitionCardStyles()" class="sr-only transition-checkbox" />
+                <span class="text-base font-bold text-slate-900">C → B</span>
+                <span class="text-[11px] text-slate-500 mt-0.5">Вход в кластер B</span>
+              </label>
+              <label class="transition-card flex flex-col items-center justify-center p-3.5 rounded-xl border-2 border-slate-200 cursor-pointer transition">
+                <input type="checkbox" value="D→C" onchange="syncTransitionCardStyles()" class="sr-only transition-checkbox" />
+                <span class="text-base font-bold text-slate-900">D → C</span>
+                <span class="text-[11px] text-slate-500 mt-0.5">Вход в кластер C</span>
+              </label>
+              <label class="transition-card flex flex-col items-center justify-center p-3.5 rounded-xl border-2 border-slate-200 cursor-pointer transition">
+                <input type="checkbox" value="E→D" onchange="syncTransitionCardStyles()" class="sr-only transition-checkbox" />
+                <span class="text-base font-bold text-slate-900">E → D</span>
+                <span class="text-[11px] text-slate-500 mt-0.5">Вход в кластер D</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3. Правило замен -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900 mb-1">Правило замен</h3>
+            <p class="text-xs text-slate-500 mb-4">Определяет допустимость подбора пар «повышение ↔ понижение» между сегментами.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex items-start gap-3 p-4 rounded-xl border-2 border-slate-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/40">
+                <input type="radio" name="replacementRule" value="category" class="mt-0.5 w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Межсегментная ротация</span>
+                  <span class="block text-xs text-slate-500 mt-1">В рамках всей категории: максимум валовой прибыли без ограничения по сегментам.</span>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 p-4 rounded-xl border-2 border-slate-200 hover:border-indigo-300 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/40">
+                <input type="radio" name="replacementRule" value="segment" checked class="mt-0.5 w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Строго внутри сегмента</span>
+                  <span class="block text-xs text-slate-500 mt-1">Вода ↔ Вода, Сок ↔ Сок, Чай ↔ Чай. Сохраняет структуру полки.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Правая колонка: Дисконт и калибровка -->
+        <div class="lg:col-span-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-full flex flex-col justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Дисконт прогноза и калибровка</h3>
+              <p class="text-xs text-slate-500 mt-1">Поправка на снижение продаж на 1 ТК при расширении SKU в новый кластер.</p>
+
+              <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <label for="paramDiscount" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-2">Дисконт прогноза (%)</label>
+                <div class="flex items-center gap-3">
+                  <div class="relative flex-1">
+                    <input type="number" id="paramDiscount" value="10" min="0" max="90" step="0.5" class="w-full pl-4 pr-10 py-2.5 rounded-xl border border-slate-300 text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold">%</span>
+                  </div>
+                  <button type="button" onclick="applyRecommendedDiscount()" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold transition whitespace-nowrap cursor-pointer">
+                    Применить <span id="recDiscountBtnVal">12.5</span>%
+                  </button>
+                </div>
+              </div>
+
+              <!-- Калибровка модели -->
+              <div class="mt-5">
+                <div class="flex items-center justify-between mb-2.5">
+                  <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Калибровка модели (история пилотов)</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    Рекомендовано: <strong id="recDiscountText">12.5%</strong>
+                  </span>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                  <table class="w-full text-xs text-left">
+                    <thead class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2">Пилот</th>
+                        <th class="px-3 py-2 text-right">Прогноз</th>
+                        <th class="px-3 py-2 text-right">Факт</th>
+                        <th class="px-3 py-2 text-right">Откл.</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pilotHistoryTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                  </table>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                  Среднее отклонение факта от прогноза по 4 пилотам составляет <strong class="text-slate-700" id="recDiscountNote">-12.5%</strong>. Рекомендуется применять скорректированный дисконт.
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
+              <button type="button" onclick="navigateToStep(1)" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold transition cursor-pointer">
+                ← Назад
+              </button>
+              <button type="button" onclick="runRotationCalculation()" class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>
+                <span>Рассчитать</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- ЭКРАН 3. СОГЛАСОВАНИЕ РЕШЕНИЙ МЕНЕДЖЕРОМ                   -->
+    <!-- ========================================================== -->
+    <section id="screen-3" class="screen-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Экран 3. Согласование решений менеджером</h2>
+          <p class="text-sm text-slate-500 mt-1">Утвердите парные перестановки «Было → Стало» с автоматическим контролем слотов и принципа «матрёшки».</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="navigateToStep(2)" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            ← Параметры
+          </button>
+          <button type="button" onclick="proceedToExports()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+            <span>К выгрузкам</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI-карточки -->
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Всего пар</p>
+          <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-emerald-700">Согласовано</p>
+          <p id="kpiApproved" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-rose-700">Отклонено</p>
+          <p id="kpiRejected" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+          <p class="text-xs font-medium text-amber-700">Отложено</p>
+          <p id="kpiPostponed" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="col-span-2 md:col-span-1 bg-indigo-600 rounded-2xl p-4 shadow-sm text-white">
+          <p class="text-xs font-medium text-indigo-100">Эффект ВП (согл. / 28д)</p>
+          <p id="kpiProfitRub" class="text-xl font-bold mt-1">+0 ₽</p>
+          <p id="kpiProfitPct" class="text-xs text-indigo-200 mt-0.5">Потенциал всех: +0 ₽</p>
+        </div>
+      </div>
+
+      <!-- Фильтры и массовые действия -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterTransition" onchange="renderRecommendationsTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Все переходы</option>
+            <option value="B→A">B → A</option>
+            <option value="C→B">C → B</option>
+            <option value="D→C">D → C</option>
+            <option value="E→D">E → D</option>
+          </select>
+          <select id="filterSegment" onchange="renderRecommendationsTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Все сегменты</option>
+          </select>
+          <select id="filterStatus" onchange="renderRecommendationsTable()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Все статусы</option>
+            <option value="pending">Ожидает</option>
+            <option value="approved">Согласовано</option>
+            <option value="rejected">Отклонено</option>
+            <option value="postponed">Отложено</option>
+            <option value="conflict">Требует замены вывода</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="selectedCountLabel" class="text-xs text-slate-500 mr-1">Выбрано: 0</span>
+          <button type="button" onclick="bulkAction('approved')" id="btnBulkApprove" disabled class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition cursor-pointer">
+            Согласовать
+          </button>
+          <button type="button" onclick="bulkAction('rejected')" id="btnBulkReject" disabled class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition cursor-pointer">
+            Отклонить
+          </button>
+          <button type="button" onclick="bulkAction('postponed')" id="btnBulkPostpone" disabled class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition cursor-pointer">
+            Отложить
+          </button>
+        </div>
+      </div>
+
+      <!-- Таблица рекомендаций «Было → Стало» -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3.5 w-10">
+                  <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                </th>
+                <th class="px-3 py-3.5">Переход / ТК</th>
+                <th class="px-3 py-3.5">Сегмент</th>
+                <th class="px-3 py-3.5">Вывод / Понижение (Было)</th>
+                <th class="px-3 py-3.5">Ввод / Повышение (Стало)</th>
+                <th class="px-3 py-3.5 text-right">Эффект ВП (28д)</th>
+                <th class="px-3 py-3.5">Статус</th>
+                <th class="px-4 py-3.5 text-right">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="recommendationsTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- ЭКРАН 4. ИТОГОВЫЕ ВЫГРУЗКИ                                 -->
+    <!-- ========================================================== -->
+    <section id="screen-4" class="screen-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">Экран 4. Итоговые выгрузки и логи</h2>
+          <p class="text-sm text-slate-500 mt-1">Скачайте итоговый отчёт Excel, обновлённую Матрицу с датами ротации и технический лог.</p>
+        </div>
+        <button type="button" onclick="navigateToStep(appState.recommendations.length > 0 ? 3 : 2)" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-semibold transition self-start sm:self-auto cursor-pointer">
+          ← Назад
+        </button>
+      </div>
+
+      <!-- Баннер, если выгодных изменений не было -->
+      <div id="noChangesBanner" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-start gap-3">
+        <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>
+        <div>
+          <p class="font-bold">Изменений в ассортименте не найдено</p>
+          <p class="text-xs text-amber-800 mt-0.5">При выбранных параметрах не нашлось пар с положительным эффектом по валовой прибыли. Выполнен автоматический переход на экран выгрузок. Вы можете вернуться к параметрам расчёта или выгрузить отчёт и логи.</p>
+        </div>
+      </div>
+
+      <!-- Итоговые KPI -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Согласовано пар</p>
+          <p id="exportSummaryPairs" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Понижается / выводится SKU</p>
+          <p id="exportSummaryOut" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+          <p id="exportDatesOutHint" class="text-[11px] text-slate-400 mt-1">—</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500">Повышается / вводится SKU</p>
+          <p id="exportSummaryIn" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+          <p id="exportDatesInHint" class="text-[11px] text-slate-400 mt-1">—</p>
+        </div>
+        <div class="bg-emerald-600 rounded-2xl p-5 shadow-sm text-white">
+          <p class="text-xs font-medium text-emerald-100">Итоговый эффект ВП (28д)</p>
+          <p id="exportSummaryProfit" class="text-2xl font-bold mt-1">+0 ₽</p>
+          <p class="text-[11px] text-emerald-100 mt-1">С учётом дисконта прогноза</p>
+        </div>
+      </div>
+
+      <!-- 2 карточки Excel-выгрузок -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Отчёт Excel -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">1. Отчёт Excel (.xlsx)</h3>
+                <p class="text-xs text-slate-500">Выгрузка рекомендаций, экономики и статусов согласования.</p>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 mt-4">
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/40">
+                <input type="radio" name="reportScope" value="full" checked class="mt-0.5 w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Полный отчёт</span>
+                  <span class="block text-xs text-slate-500">Исходные 5 листов + лист «Расчёт» + сводный лист «Результат».</span>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50 has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/40">
+                <input type="radio" name="reportScope" value="summary" class="mt-0.5 w-4 h-4 text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <span class="block text-sm font-semibold text-slate-900">Только сводный лист «Результат»</span>
+                  <span class="block text-xs text-slate-500">Компактная книга только с итоговой таблицей решений.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <button type="button" onclick="downloadReportExcel()" class="mt-6 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Скачать отчёт Excel (.xlsx)
+          </button>
+        </div>
+
+        <!-- Обновлённая Матрица -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125"/></svg>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">2. Обновлённая Матрица (.xlsx)</h3>
+                <p class="text-xs text-slate-500">Обновлённые слоты ТК + лист изменений с датами для ERP.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+              <div>
+                <span class="text-slate-500 block">purchase_block_from (+1д)</span>
+                <strong id="dateRuleBlock" class="text-rose-700 font-mono">—</strong>
+              </div>
+              <div>
+                <span class="text-slate-500 block">active_to (+14д)</span>
+                <strong id="dateRuleActiveTo" class="text-rose-700 font-mono">—</strong>
+              </div>
+              <div>
+                <span class="text-slate-500 block">active_from (+14д)</span>
+                <strong id="dateRuleActiveFrom" class="text-emerald-700 font-mono">—</strong>
+              </div>
+            </div>
+
+            <!-- Предпросмотр изменений матрицы -->
+            <div id="updatedMatrixPreviewContainer" class="overflow-x-auto max-h-44 rounded-xl border border-slate-200">
+              <table class="w-full text-[11px] text-left">
+                <thead class="bg-slate-50 text-slate-500 font-semibold sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="px-2.5 py-2">SKU</th>
+                    <th class="px-2.5 py-2">Кластер</th>
+                    <th class="px-2.5 py-2">Действие</th>
+                    <th class="px-2.5 py-2">purchase_block_from</th>
+                    <th class="px-2.5 py-2">active_to</th>
+                    <th class="px-2.5 py-2">active_from</th>
+                  </tr>
+                </thead>
+                <tbody id="updatedMatrixPreviewBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <p id="updatedMatrixDisabledHint" class="hidden mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              Выгрузка недоступна: согласуйте хотя бы одно изменение на Экране 3.
+            </p>
+          </div>
+
+          <button type="button" id="btnDownloadMatrix" onclick="downloadUpdatedMatrixExcel()" class="mt-5 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Скачать обновлённую Матрицу (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Карточка 3: Файл логов -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">3. Файл логов для разработчиков</h3>
+              <p class="text-xs text-slate-500">Журнал валидации (с точными ячейками), параметры расчёта, действия менеджера и технические события.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="downloadLogs('json')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">
+              Скачать лог (.json)
+            </button>
+            <button type="button" onclick="downloadLogs('txt')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              Скачать лог (.txt)
+            </button>
+          </div>
+        </div>
+
+        <div id="logsPreviewBox" class="bg-slate-900 text-slate-200 rounded-xl p-4 font-mono text-xs max-h-64 overflow-y-auto space-y-1.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ ПЕРЕЗАПИСИ ==================== -->
+  <div id="overwriteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Подтверждение перезаписи</h3>
+          <p id="overwriteModalText" class="text-sm text-slate-600 mt-1.5 leading-relaxed">
+            В базе хранится несколько загрузок. Вы уверены, что хотите перезаписать данные?
+          </p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="cancelOverwriteMode()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold transition cursor-pointer">
+          Отмена
+        </button>
+        <button type="button" onclick="confirmOverwriteMode()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+          Да, уверен
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== КОНТЕЙНЕР TOAST-УВЕДОМЛЕНИЙ ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT ЛОГИКА ==================== -->
+  <script>
+    // =========================================================================
+    // 1. КОНСТАНТЫ, СОСТОЯНИЕ И ЛОГГЕР
+    // =========================================================================
+    const REQUIRED_SHEETS = ['Правила_кластеров', 'Матрица', 'ТК', 'SKU', 'Продажи_28д'];
+    const CLUSTERS = ['A', 'B', 'C', 'D', 'E'];
+    // Матрёшка: A ⊂ B ⊂ C ⊂ D ⊂ E (min_cluster = A -> присутствует в A,B,C,D,E; E -> только E)
+    const MATRYOSHKA_BY_MIN = {
+      A: ['A', 'B', 'C', 'D', 'E'],
+      B: ['B', 'C', 'D', 'E'],
+      C: ['C', 'D', 'E'],
+      D: ['D', 'E'],
+      E: ['E']
+    };
+    const STORAGE_HISTORY_KEY = 'sku_dist_dashboard_history_v2';
+
+    const PILOT_HISTORY = [
+      { name: 'Пилот Q1 (Вода / Сок)', forecast: 380000, actual: 334400 },
+      { name: 'Пилот Q2 (Чай / Вода)', forecast: 295000, actual: 256650 },
+      { name: 'Пилот Q3 (Переход C→B)', forecast: 460000, actual: 404800 },
+      { name: 'Пилот Q4 (Переход D→C)', forecast: 240000, actual: 207600 }
+    ];
+
+    const appState = {
+      currentStep: 1,
+      maxUnlockedStep: 1,
+      uploadMode: 'append',
+      overwriteConfirmed: false,
+      fileMeta: null,
+      workbook: null,         // Оригинальный XLSX.WorkBook
+      sheetObjects: {},       // { sheetName: Array<Object> } (defval: null, raw: true)
+      sheetHeaders: {},       // { sheetName: { headerRowIndex, colMap: { colName: colIndex } } }
+      parsedData: null,       // Нормализованные структуры
+      validationResults: [],
+      hasCriticalErrors: true,
+      params: {
+        includeNew: false,
+        transitions: ['C→B'],
+        replacementRule: 'segment',
+        discount: 10
+      },
+      recommendations: [],
+      selectedIds: new Set(),
+      logs: []
+    };
+
+    function logEvent(level, category, message, details = null) {
+      appState.logs.push({
+        timestamp: new Date().toISOString(),
+        level,
+        category,
+        message,
+        details
+      });
+      if (appState.currentStep === 4) renderLogsPreview();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 2. УТИЛИТЫ (ДАТЫ, ЧИСЛА, ХЕШ, LOCALSTORAGE)
+    // =========================================================================
+    function formatDateYYYYMMDD(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDays(base, days) {
+      const d = new Date(base.getTime());
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function isBlank(v) {
+      return v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+    }
+
+    function isValidNumber(v) {
+      if (isBlank(v) || typeof v === 'boolean') return false;
+      const n = Number(v);
+      return Number.isFinite(n);
+    }
+
+    function parseBool(v) {
+      if (typeof v === 'boolean') return v;
+      if (typeof v === 'number') return v === 1;
+      const s = String(v ?? '').trim().toUpperCase();
+      return s === 'TRUE' || s === 'ИСТИНА' || s === '1' || s === 'ДА' || s === 'YES';
+    }
+
+    /**
+     * Парсит строковые даты (YYYY-MM-DD, DD.MM.YYYY), Date и числовые Excel serial dates
+     */
+    function parseExcelDate(val) {
+      if (isBlank(val)) return null;
+      if (val instanceof Date && !isNaN(val.getTime())) return val;
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        // Excel serial date (UTC)
+        const utcMs = Math.round((val - 25569) * 86400 * 1000);
+        const d = new Date(utcMs);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      const str = String(val).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        const d = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T00:00:00`);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      const ruMatch = str.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+      if (ruMatch) {
+        const d = new Date(`${ruMatch[3]}-${ruMatch[2]}-${ruMatch[1]}T00:00:00`);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      const parsed = new Date(str);
+      return isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    function formatRub(n) {
+      return Math.round(n || 0).toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function formatSignedRub(n) {
+      const r = Math.round(n || 0);
+      return (r >= 0 ? '+' : '') + r.toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function computeHash(str) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+    }
+
+    function getUploadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr;
+        }
+      } catch (e) {}
+      // Предзаполняем 2 исторические даты для демонстрации модального окна перезаписи
+      const today = new Date();
+      const seed = [
+        { date: formatDateYYYYMMDD(addDays(today, -56)), fileName: 'Срез_ассортимента_W1.xlsx', hash: 'seed_hash_w1', mode: 'append' },
+        { date: formatDateYYYYMMDD(addDays(today, -28)), fileName: 'Срез_ассортимента_W2.xlsx', hash: 'seed_hash_w2', mode: 'append' }
+      ];
+      try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(seed)); } catch (e) {}
+      return seed;
+    }
+
+    function saveUploadHistory(list) {
+      try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list)); } catch (e) {}
+      renderUploadHistoryUI();
+    }
+
+    function resetUploadHistory() {
+      saveUploadHistory([]);
+      appState.overwriteConfirmed = false;
+      logEvent('ACTION', 'SYSTEM', 'История загрузок в localStorage очищена пользователем.');
+      showToast('История загрузок очищена.', 'info');
+      if (appState.workbook && appState.fileMeta) {
+        runAllValidations();
+      }
+    }
+
+    function renderUploadHistoryUI() {
+      const history = getUploadHistory();
+      document.getElementById('dbHistoryCountBadge').textContent = `В базе: ${history.length}`;
+      const ul = document.getElementById('dbHistoryList');
+      if (history.length === 0) {
+        ul.innerHTML = `<li class="text-slate-400 italic py-1">История пуста</li>`;
+        return;
+      }
+      ul.innerHTML = history.slice().reverse().map(item => `
+        <li class="flex items-center justify-between gap-2 py-1 px-2 rounded-lg bg-slate-50">
+          <span class="truncate font-medium text-slate-700" title="${item.fileName}">${item.fileName}</span>
+          <span class="text-slate-400 font-mono shrink-0">${item.date}</span>
+        </li>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 3. НАВИГАЦИЯ ПО 4 ЭКРАНАМ
+    // =========================================================================
+    function navigateToStep(step) {
+      if (step > appState.maxUnlockedStep) {
+        showToast('Сначала завершите текущий шаг.', 'warning');
+        return;
+      }
+      appState.currentStep = step;
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`screen-${i}`).classList.toggle('hidden', i !== step);
+        const btn = document.getElementById(`step-btn-${i}`);
+        const num = btn.querySelector('.step-num');
+        if (i === step) {
+          btn.className = 'step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-all whitespace-nowrap cursor-pointer';
+          num.className = 'step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-indigo-600 text-white';
+        } else if (i <= appState.maxUnlockedStep) {
+          btn.className = 'step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition-all whitespace-nowrap cursor-pointer';
+          num.className = 'step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-emerald-100 text-emerald-700';
+        } else {
+          btn.className = 'step-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-400 cursor-not-allowed transition-all whitespace-nowrap';
+          num.className = 'step-num w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-slate-100 text-slate-400';
+        }
+      }
+      if (step === 2) initStep2UI();
+      if (step === 3) renderStep3UI();
+      if (step === 4) renderStep4UI();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 4. ГЕНЕРАЦИЯ РЕАЛЬНОГО ДЕМО-WORKBOOK (S101–S120, T01–T50, ШИРОКИЙ ФОРМАТ)
+    // =========================================================================
+    function buildDemoWorkbook(withSalesError = false) {
+      const wb = XLSX.utils.book_new();
+      const activeDate = '2026-09-01'; // > 28 дней назад
+
+      // 1. Правила_кластеров
+      const rulesData = [
+        { cluster: 'A', level: 1, store_count: 10, max_sku: 5,  comment: 'Ядро ассортимента (A ⊂ B ⊂ C ⊂ D ⊂ E)' },
+        { cluster: 'B', level: 2, store_count: 10, max_sku: 9,  comment: 'Кластер B (9 слотов)' },
+        { cluster: 'C', level: 3, store_count: 10, max_sku: 13, comment: 'Кластер C (13 слотов)' },
+        { cluster: 'D', level: 4, store_count: 10, max_sku: 17, comment: 'Кластер D (17 слотов)' },
+        { cluster: 'E', level: 5, store_count: 10, max_sku: 20, comment: 'Максимальный формат (20 слотов)' }
+      ];
+
+      // 2. ТК (T01..T50, по 10 ТК на кластер)
+      const tkData = [];
+      const slotsByCl = { A: 5, B: 9, C: 13, D: 17, E: 20 };
+      const trafficByCl = { A: 1.35, B: 1.20, C: 1.05, D: 0.90, E: 0.78 };
+      let storeIdx = 1;
+      CLUSTERS.forEach(cl => {
+        for (let i = 0; i < 10; i++) {
+          tkData.push({
+            store_id: `T${String(storeIdx++).padStart(2, '0')}`,
+            cluster: cl,
+            max_slots: slotsByCl[cl],
+            traffic_index: Number((trafficByCl[cl] + (i % 3) * 0.02).toFixed(2)),
+            Комментарий: `Торговый комплекс кластера ${cl}`
+          });
+        }
+      });
+
+      // 3. SKU (S101..S120, Вода / Сок / Чай)
+      // S101..S105 -> min_cluster A (5 SKU)
+      // S106..S109 -> min_cluster B (4 SKU -> всего 9 в B)
+      // S110..S113 -> min_cluster C (4 SKU -> всего 13 в C)
+      // S114..S117 -> min_cluster D (4 SKU -> всего 17 в D)
+      // S118..S120 -> min_cluster E (3 SKU -> всего 20 в E)
+      const skuData = [
+        { sku_id: 'S101', sku_name: 'Вода Арктика не газ 1.5л',     segment: 'Вода', min_cluster: 'A', price_rub: 69,  gp_per_unit_rub: 26, is_new: false },
+        { sku_id: 'S102', sku_name: 'Вода Горная газ 1.5л',          segment: 'Вода', min_cluster: 'A', price_rub: 74,  gp_per_unit_rub: 28, is_new: false },
+        { sku_id: 'S103', sku_name: 'Сок Апельсин 100% 1л',          segment: 'Сок',  min_cluster: 'A', price_rub: 149, gp_per_unit_rub: 48, is_new: false },
+        { sku_id: 'S104', sku_name: 'Сок Яблоко Осветлённый 1л',     segment: 'Сок',  min_cluster: 'A', price_rub: 139, gp_per_unit_rub: 44, is_new: false },
+        { sku_id: 'S105', sku_name: 'Чай Холодный Лимон 1л',         segment: 'Чай',  min_cluster: 'A', price_rub: 119, gp_per_unit_rub: 42, is_new: false },
+
+        // Кластер B (кандидаты на понижение при C→B)
+        { sku_id: 'S106', sku_name: 'Вода Минеральная Лайт 0.5л',    segment: 'Вода', min_cluster: 'B', price_rub: 55,  gp_per_unit_rub: 19, is_new: false }, // слабый в B
+        { sku_id: 'S107', sku_name: 'Сок Томатный Классик 1л',       segment: 'Сок',  min_cluster: 'B', price_rub: 135, gp_per_unit_rub: 38, is_new: false }, // слабый в B
+        { sku_id: 'S108', sku_name: 'Чай Холодный Персик 0.5л',      segment: 'Чай',  min_cluster: 'B', price_rub: 89,  gp_per_unit_rub: 29, is_new: false }, // слабый в B
+        { sku_id: 'S109', sku_name: 'Вода Премиум Стекло 0.5л',      segment: 'Вода', min_cluster: 'B', price_rub: 110, gp_per_unit_rub: 46, is_new: false }, // сильный в B (кандидат B→A)
+
+        // Кластер C (кандидаты на повышение при C→B)
+        { sku_id: 'S110', sku_name: 'Вода Спортивная 0.75л',         segment: 'Вода', min_cluster: 'C', price_rub: 79,  gp_per_unit_rub: 34, is_new: false }, // сильный в C
+        { sku_id: 'S111', sku_name: 'Сок Манго-Апельсин 1л',         segment: 'Сок',  min_cluster: 'C', price_rub: 165, gp_per_unit_rub: 56, is_new: false }, // сильный в C
+        { sku_id: 'S112', sku_name: 'Чай Зелёный Мята 1л',           segment: 'Чай',  min_cluster: 'C', price_rub: 129, gp_per_unit_rub: 49, is_new: false }, // сильный в C
+        { sku_id: 'S113', sku_name: 'Сок Вишня Нектар 1л',           segment: 'Сок',  min_cluster: 'C', price_rub: 125, gp_per_unit_rub: 31, is_new: false }, // слабый в C
+
+        // Кластер D (кандидаты на повышение при D→C)
+        { sku_id: 'S114', sku_name: 'Сок Гранат Премиум 0.75л',      segment: 'Сок',  min_cluster: 'D', price_rub: 189, gp_per_unit_rub: 64, is_new: false }, // сильный в D
+        { sku_id: 'S115', sku_name: 'Вода с Лимоном 1л',             segment: 'Вода', min_cluster: 'D', price_rub: 85,  gp_per_unit_rub: 33, is_new: false },
+        { sku_id: 'S116', sku_name: 'Чай Каркаде Ягоды 0.5л',        segment: 'Чай',  min_cluster: 'D', price_rub: 95,  gp_per_unit_rub: 30, is_new: false }, // слабый в D
+        { sku_id: 'S117', sku_name: 'Вода Талая 1.5л',               segment: 'Вода', min_cluster: 'D', price_rub: 72,  gp_per_unit_rub: 24, is_new: false },
+
+        // Кластер E (кандидаты на повышение при E→D)
+        { sku_id: 'S118', sku_name: 'Чай Матча Лайм 0.5л',           segment: 'Чай',  min_cluster: 'E', price_rub: 115, gp_per_unit_rub: 45, is_new: false }, // сильный в E
+        { sku_id: 'S119', sku_name: 'Сок Ананас-Кокос 1л',           segment: 'Сок',  min_cluster: 'E', price_rub: 175, gp_per_unit_rub: 54, is_new: false },
+        { sku_id: 'S120', sku_name: 'Вода Электролит Спорт 0.5л',    segment: 'Вода', min_cluster: 'E', price_rub: 99,  gp_per_unit_rub: 41, is_new: true  }  // Новинка
+      ];
+
+      // 4. Матрица (ШИРОКИЙ ФОРМАТ: store_id, sku_01..sku_20, active_from)
+      const matrixData = tkData.map(tk => {
+        const eligibleSkus = skuData.filter(s => MATRYOSHKA_BY_MIN[s.min_cluster].includes(tk.cluster));
+        const row = { store_id: tk.store_id };
+        for (let i = 1; i <= 20; i++) {
+          const key = `sku_${String(i).padStart(2, '0')}`;
+          row[key] = eligibleSkus[i - 1] ? eligibleSkus[i - 1].sku_id : null;
+        }
+        row.active_from = activeDate;
+        return row;
+      });
+
+      // 5. Продажи_28д (ШИРОКИЙ ФОРМАТ: sku_id, units_per_store_A..E)
+      const baseUnits = {
+        S101: [165, 148, 130, 112, 95],
+        S102: [142, 128, 114, 98,  82],
+        S103: [110, 96,  84,  72,  60],
+        S104: [98,  86,  75,  64,  54], // row 5 -> E5 = units_per_store_D
+        S105: [88,  79,  69,  58,  49],
+
+        S106: [null, 42,  38,  33,  28], // слабый в B (42 * 19 = 798)
+        S107: [null, 36,  32,  27,  23], // слабый в B (36 * 38 = 1368)
+        S108: [null, 44,  39,  34,  29], // row 9 -> F9 = units_per_store_E (44 * 29 = 1276)
+        S109: [null, 128, 112, 96,  82], // сильный в B (128 * 0.9 * 46 = 5299 > S101/S105)
+
+        S110: [null, null, 92,  79,  66], // сильный в C (92 * 0.9 * 34 = 2815 > S106)
+        S111: [null, null, 74,  63,  52], // сильный в C (74 * 0.9 * 56 = 3730 > S107)
+        S112: [null, null, 68,  58,  48], // сильный в C (68 * 0.9 * 49 = 2999 > S108)
+        S113: [null, null, 34,  29,  24], // слабый в C (34 * 31 = 1054)
+
+        S114: [null, null, null, 62,  52], // сильный в D (62 * 0.9 * 64 = 3571 > S113)
+        S115: [null, null, null, 58,  48],
+        S116: [null, null, null, 31,  26], // слабый в D (31 * 30 = 930)
+        S117: [null, null, null, 45,  38],
+
+        S118: [null, null, null, null, 56], // сильный в E (56 * 0.9 * 45 = 2268 > S116)
+        S119: [null, null, null, null, 42],
+        S120: [null, null, null, null, null] // Новинка (пустые продажи допустимы)
+      };
+
+      const salesData = skuData.map(s => {
+        const u = baseUnits[s.sku_id];
+        return {
+          sku_id: s.sku_id,
+          units_per_store_A: u[0],
+          units_per_store_B: u[1],
+          units_per_store_C: u[2],
+          units_per_store_D: u[3],
+          units_per_store_E: u[4]
+        };
+      });
+
+      if (withSalesError) {
+        // Намеренно удаляем продажи у S104 в кластере D (ячейка E5) и у S108 в кластере E (ячейка F9)
+        const rowS104 = salesData.find(r => r.sku_id === 'S104');
+        const rowS108 = salesData.find(r => r.sku_id === 'S108');
+        if (rowS104) rowS104.units_per_store_D = null;
+        if (rowS108) rowS108.units_per_store_E = null;
+      }
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rulesData), 'Правила_кластеров');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(matrixData), 'Матрица');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tkData), 'ТК');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(skuData), 'SKU');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(salesData), 'Продажи_28д');
+
+      return wb;
+    }
+
+    // =========================================================================
+    // 5. ЧТЕНИЕ EXCEL И 5 АВТОМАТИЧЕСКИХ ПРОВЕРОК (ЭКРАН 1)
+    // =========================================================================
+    function setupDropzone() {
+      const dz = document.getElementById('dropzone');
+      const input = document.getElementById('excelFileInput');
+
+      dz.addEventListener('click', () => input.click());
+      ['dragenter', 'dragover'].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.add('dropzone-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dz.addEventListener(ev, e => {
+          e.preventDefault();
+          dz.classList.remove('dropzone-active');
+        });
+      });
+      dz.addEventListener('drop', e => {
+        const file = e.dataTransfer.files[0];
+        if (file) handleExcelFile(file);
+      });
+      input.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (file) handleExcelFile(file);
+        input.value = '';
+      });
+    }
+
+    function handleExcelFile(file) {
+      logEvent('INFO', 'UPLOAD', `Загрузка файла: ${file.name} (${(file.size / 1024).toFixed(1)} КБ)`);
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          ingestWorkbook(wb, { name: file.name, size: file.size, isDemo: false });
+        } catch (err) {
+          logEvent('ERROR', 'UPLOAD', `Ошибка разбора файла: ${err.message}`);
+          showToast('Не удалось прочитать Excel-файл. Проверьте формат (.xlsx / .xlsm).', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadDemoWorkbook(withSalesError) {
+      const wb = buildDemoWorkbook(withSalesError);
+      const name = withSalesError
+        ? 'Кейс_дистрибуция_SKU_ошибка_продаж_S104_S108.xlsx'
+        : 'Кейс_дистрибуция_SKU_валидный.xlsx';
+      logEvent('ACTION', 'UPLOAD', `Загружен встроенный демо-набор: ${name}`);
+      ingestWorkbook(wb, { name, size: 28400, isDemo: true });
+    }
+
+    /**
+     * Извлекает таблицы через sheet_to_json({ defval: null, raw: true }) + карту заголовков для точных координат Excel
+     */
+    function ingestWorkbook(wb, meta) {
+      appState.workbook = wb;
+      appState.sheetObjects = {};
+      appState.sheetHeaders = {};
+      appState.maxUnlockedStep = 1;
+
+      wb.SheetNames.forEach(sheetName => {
+        const ws = wb.Sheets[sheetName];
+        const rowsObj = XLSX.utils.sheet_to_json(ws, { defval: null, raw: true });
+        const rowsAoA = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+        const headerRow = rowsAoA[0] || [];
+        const colMap = {};
+        headerRow.forEach((h, idx) => {
+          if (h !== null && h !== undefined && String(h).trim() !== '') {
+            colMap[String(h).trim()] = idx;
+          }
+        });
+        appState.sheetObjects[sheetName] = rowsObj;
+        appState.sheetHeaders[sheetName] = { headerRow, colMap };
+      });
+
+      // Хеш содержимого 5 обязательных листов
+      const hashPayload = REQUIRED_SHEETS.map(s => appState.sheetObjects[s] || null);
+      meta.hash = computeHash(JSON.stringify(hashPayload));
+      appState.fileMeta = meta;
+
+      document.getElementById('fileInfoCard').classList.remove('hidden');
+      document.getElementById('fileInfoName').textContent = meta.name;
+      document.getElementById('fileInfoMeta').textContent =
+        `Размер: ${(meta.size / 1024).toFixed(1)} КБ • Хеш: ${meta.hash.slice(0, 10)} • Листов: ${wb.SheetNames.length}`;
+
+      runAllValidations();
+    }
+
+    /**
+     * Вспомогательная функция: возвращает точный Excel-адрес ячейки (например, E5) по имени листа, 0-based индексу строки данных и имени столбца
+     */
+    function getCellAddr(sheetName, dataRowIdx, colName) {
+      const colIdx = appState.sheetHeaders[sheetName]?.colMap?.[colName];
+      const excelRow0 = dataRowIdx + 1; // 0 = заголовок, dataRowIdx + 1 = строка данных (0-based)
+      if (colIdx === undefined) return `Строка ${excelRow0 + 1} (${colName})`;
+      return XLSX.utils.encode_cell({ r: excelRow0, c: colIdx });
+    }
+
+    /**
+     * Находит имя столбца продаж для кластера CL (units_per_store_A..E или fallback A..E)
+     */
+    function resolveSalesColName(sheetName, cluster) {
+      const colMap = appState.sheetHeaders[sheetName]?.colMap || {};
+      const preferred = `units_per_store_${cluster}`;
+      if (colMap[preferred] !== undefined) return preferred;
+      if (colMap[cluster] !== undefined) return cluster;
+      return preferred;
+    }
+
+    /**
+     * ВЫПОЛНЕНИЕ ВСЕХ 5 АВТОМАТИЧЕСКИХ ПРОВЕРОК
+     */
+    function runAllValidations() {
+      const results = [];
+      const sheets = appState.sheetObjects;
+
+      // -----------------------------------------------------------------------
+      // ПРОВЕРКА 1: Наличие всех 5 обязательных листов и непустых данных
+      // -----------------------------------------------------------------------
+      const issues1 = [];
+      REQUIRED_SHEETS.forEach(name => {
+        if (!sheets[name]) {
+          issues1.push({ severity: 'error', sheet: name, row: '—', cell: 'Лист', desc: `Отсутствует обязательный лист «${name}».` });
+        } else if (sheets[name].length === 0) {
+          issues1.push({ severity: 'error', sheet: name, row: '1', cell: 'A1', desc: `Лист «${name}» пуст (нет строк данных).` });
+        }
+      });
+      results.push({
+        id: 1,
+        title: 'Наличие всех 5 обязательных листов и данных в каждом',
+        status: issues1.length === 0 ? 'passed' : 'error',
+        issues: issues1
+      });
+
+      const rulesRows = sheets['Правила_кластеров'] || [];
+      const tkRows = sheets['ТК'] || [];
+      const skuRows = sheets['SKU'] || [];
+      const matrixRows = sheets['Матрица'] || [];
+      const salesRows = sheets['Продажи_28д'] || [];
+
+      // Определяем все колонки sku_01..sku_20 на листе Матрица
+      const matrixColMap = appState.sheetHeaders['Матрица']?.colMap || {};
+      const matrixSkuCols = Object.keys(matrixColMap).filter(k => /^sku_\d+$/i.test(k));
+
+      // -----------------------------------------------------------------------
+      // ПРОВЕРКА 2: Корректные числовые форматы и отсутствие пропусков
+      // -----------------------------------------------------------------------
+      const issues2 = [];
+
+      // Правила_кластеров
+      const rulesHasMaxSku = appState.sheetHeaders['Правила_кластеров']?.colMap?.['max_sku'] !== undefined;
+      rulesRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        if (isBlank(r.cluster) || !CLUSTERS.includes(String(r.cluster).trim().toUpperCase())) {
+          issues2.push({ severity: 'error', sheet: 'Правила_кластеров', row: rowNum, cell: getCellAddr('Правила_кластеров', idx, 'cluster'), desc: `Некорректный или пустой cluster («${r.cluster ?? ''}»).` });
+        }
+        if (!isValidNumber(r.level)) {
+          issues2.push({ severity: 'error', sheet: 'Правила_кластеров', row: rowNum, cell: getCellAddr('Правила_кластеров', idx, 'level'), desc: `Поле level должно быть числом (текущее: «${r.level ?? ''}»).` });
+        }
+        if (!isValidNumber(r.store_count) || Number(r.store_count) <= 0) {
+          issues2.push({ severity: 'error', sheet: 'Правила_кластеров', row: rowNum, cell: getCellAddr('Правила_кластеров', idx, 'store_count'), desc: `Поле store_count должно быть числом > 0 (текущее: «${r.store_count ?? ''}»).` });
+        }
+        if (rulesHasMaxSku && (!isValidNumber(r.max_sku) || Number(r.max_sku) <= 0)) {
+          issues2.push({ severity: 'error', sheet: 'Правила_кластеров', row: rowNum, cell: getCellAddr('Правила_кластеров', idx, 'max_sku'), desc: `Поле max_sku должно быть числом > 0 (текущее: «${r.max_sku ?? ''}»).` });
+        }
+      });
+
+      // ТК
+      tkRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        if (isBlank(r.store_id)) {
+          issues2.push({ severity: 'error', sheet: 'ТК', row: rowNum, cell: getCellAddr('ТК', idx, 'store_id'), desc: 'Пропущен обязательный store_id.' });
+        }
+        if (isBlank(r.cluster) || !CLUSTERS.includes(String(r.cluster).trim().toUpperCase())) {
+          issues2.push({ severity: 'error', sheet: 'ТК', row: rowNum, cell: getCellAddr('ТК', idx, 'cluster'), desc: `Некорректный cluster («${r.cluster ?? ''}»).` });
+        }
+        if (!isValidNumber(r.max_slots) || Number(r.max_slots) <= 0) {
+          issues2.push({ severity: 'error', sheet: 'ТК', row: rowNum, cell: getCellAddr('ТК', idx, 'max_slots'), desc: `Поле max_slots должно быть числом > 0 (текущее: «${r.max_slots ?? ''}»).` });
+        }
+        if (!isValidNumber(r.traffic_index) || Number(r.traffic_index) <= 0) {
+          issues2.push({ severity: 'error', sheet: 'ТК', row: rowNum, cell: getCellAddr('ТК', idx, 'traffic_index'), desc: `Поле traffic_index должно быть числом > 0 (текущее: «${r.traffic_index ?? ''}»).` });
+        }
+      });
+
+      // SKU
+      skuRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        if (isBlank(r.sku_id)) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'sku_id'), desc: 'Пропущен sku_id.' });
+        }
+        if (isBlank(r.sku_name)) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'sku_name'), desc: `Пропущено наименование sku_name для ${r.sku_id ?? 'строки ' + rowNum}.` });
+        }
+        if (isBlank(r.segment)) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'segment'), desc: `Пропущен обязательный segment для ${r.sku_id ?? 'строки ' + rowNum}.` });
+        }
+        if (isBlank(r.min_cluster) || !CLUSTERS.includes(String(r.min_cluster).trim().toUpperCase())) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'min_cluster'), desc: `Поле min_cluster должно быть A–E (текущее: «${r.min_cluster ?? ''}»).` });
+        }
+        if (!isValidNumber(r.price_rub) || Number(r.price_rub) <= 0) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'price_rub'), desc: `Поле price_rub должно быть числом > 0 (текущее: «${r.price_rub ?? ''}»).` });
+        }
+        if (!isValidNumber(r.gp_per_unit_rub) || Number(r.gp_per_unit_rub) < 0) {
+          issues2.push({ severity: 'error', sheet: 'SKU', row: rowNum, cell: getCellAddr('SKU', idx, 'gp_per_unit_rub'), desc: `Поле gp_per_unit_rub должно быть числом >= 0 (текущее: «${r.gp_per_unit_rub ?? ''}»).` });
+        }
+      });
+
+      // Матрица
+      matrixRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        if (isBlank(r.store_id)) {
+          issues2.push({ severity: 'error', sheet: 'Матрица', row: rowNum, cell: getCellAddr('Матрица', idx, 'store_id'), desc: 'Пропущен store_id.' });
+        }
+        if (!parseExcelDate(r.active_from)) {
+          issues2.push({ severity: 'error', sheet: 'Матрица', row: rowNum, cell: getCellAddr('Матрица', idx, 'active_from'), desc: `Некорректная или пустая дата active_from («${r.active_from ?? ''}»).` });
+        }
+      });
+
+      // Продажи_28д
+      const salesColByCl = {};
+      CLUSTERS.forEach(cl => { salesColByCl[cl] = resolveSalesColName('Продажи_28д', cl); });
+
+      salesRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        if (isBlank(r.sku_id)) {
+          issues2.push({ severity: 'error', sheet: 'Продажи_28д', row: rowNum, cell: getCellAddr('Продажи_28д', idx, 'sku_id'), desc: 'Пропущен sku_id.' });
+        }
+        CLUSTERS.forEach(cl => {
+          const colName = salesColByCl[cl];
+          const val = r[colName];
+          if (!isBlank(val) && (!isValidNumber(val) || Number(val) < 0)) {
+            issues2.push({
+              severity: 'error',
+              sheet: 'Продажи_28д',
+              row: rowNum,
+              cell: `${getCellAddr('Продажи_28д', idx, colName)} (${colName})`,
+              desc: `Некорректное значение продаж «${val}» (ожидается число >= 0).`
+            });
+          }
+        });
+      });
+
+      results.push({
+        id: 2,
+        title: 'Корректные числовые форматы и отсутствие пропусков в обязательных полях',
+        status: issues2.length === 0 ? 'passed' : 'error',
+        issues: issues2
+      });
+
+      // -----------------------------------------------------------------------
+      // ПОДГОТОВКА СВЯЗОК: ТК, SKU, Матрица (широкая), Продажи_28д (широкая)
+      // -----------------------------------------------------------------------
+      const storeToCluster = {};
+      const storesByCluster = { A: [], B: [], C: [], D: [], E: [] };
+      tkRows.forEach(r => {
+        const sid = String(r.store_id ?? '').trim();
+        const cl = String(r.cluster ?? '').trim().toUpperCase();
+        if (sid && CLUSTERS.includes(cl)) {
+          storeToCluster[sid] = cl;
+          storesByCluster[cl].push(sid);
+        }
+      });
+
+      const rulesByCluster = {};
+      rulesRows.forEach(r => {
+        const cl = String(r.cluster ?? '').trim().toUpperCase();
+        if (CLUSTERS.includes(cl)) {
+          const slotsVal = isValidNumber(r.max_sku) ? Number(r.max_sku) : (isValidNumber(r.eligible_rule) ? Number(r.eligible_rule) : storesByCluster[cl].length);
+          rulesByCluster[cl] = {
+            cluster: cl,
+            level: Number(r.level || 0),
+            store_count: Number(r.store_count || storesByCluster[cl].length || 10),
+            max_sku: slotsVal
+          };
+        }
+      });
+
+      const skuMap = {};
+      skuRows.forEach(r => {
+        const id = String(r.sku_id ?? '').trim();
+        if (!id) return;
+        skuMap[id] = {
+          sku_id: id,
+          sku_name: String(r.sku_name ?? id).trim(),
+          segment: String(r.segment ?? '').trim(),
+          min_cluster: String(r.min_cluster ?? '').trim().toUpperCase(),
+          price_rub: Number(r.price_rub || 0),
+          gp_per_unit_rub: Number(r.gp_per_unit_rub || 0),
+          is_new: parseBool(r.is_new)
+        };
+      });
+
+      // Фактическое присутствие SKU по кластерам из Матрица (store_id + sku_01..sku_20) -> ТК (cluster)
+      const actualClustersBySku = {};
+      matrixRows.forEach(r => {
+        const sid = String(r.store_id ?? '').trim();
+        const cl = storeToCluster[sid];
+        if (!cl) return;
+        matrixSkuCols.forEach(col => {
+          const skuId = String(r[col] ?? '').trim();
+          if (skuId) {
+            if (!actualClustersBySku[skuId]) actualClustersBySku[skuId] = new Set();
+            actualClustersBySku[skuId].add(cl);
+          }
+        });
+      });
+
+      // Индекс строк Продажи_28д
+      const salesRowIndexBySku = {};
+      const salesBySku = {};
+      salesRows.forEach((r, idx) => {
+        const id = String(r.sku_id ?? '').trim();
+        if (!id) return;
+        salesRowIndexBySku[id] = idx;
+        salesBySku[id] = {};
+        CLUSTERS.forEach(cl => {
+          const colName = salesColByCl[cl];
+          const val = r[colName];
+          salesBySku[id][cl] = isBlank(val) ? null : Number(val);
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // ПРОВЕРКА 3 (КЛЮЧЕВАЯ): Проверка пропусков продаж в Продажи_28д
+      // -----------------------------------------------------------------------
+      const issues3 = [];
+      const allSkuIdsToCheck = new Set([...Object.keys(actualClustersBySku), ...Object.keys(skuMap)]);
+
+      allSkuIdsToCheck.forEach(skuId => {
+        const sku = skuMap[skuId];
+        const isNew = sku ? sku.is_new : false;
+        const matrixClusters = actualClustersBySku[skuId] ? Array.from(actualClustersBySku[skuId]) : [];
+        const expectedByMin = (sku && MATRYOSHKA_BY_MIN[sku.min_cluster]) ? MATRYOSHKA_BY_MIN[sku.min_cluster] : [];
+        // Если SKU есть в матрице — используем фактические кластеры из матрицы; сверяем также с min_cluster
+        const presentClusters = matrixClusters.length > 0 ? matrixClusters : (!isNew ? expectedByMin : []);
+
+        const salesIdx = salesRowIndexBySku[skuId];
+
+        if (!isNew && presentClusters.length > 0) {
+          if (salesIdx === undefined) {
+            issues3.push({
+              severity: 'error',
+              sheet: 'Продажи_28д',
+              row: '—',
+              cell: 'Строка отсутствует',
+              desc: `Отсутствует строка продаж для ${skuId}, хотя SKU входит в кластеры [${presentClusters.sort().join(', ')}] по матрице (is_new = ЛОЖЬ).`
+            });
+          } else {
+            const sRow = salesRows[salesIdx];
+            const excelRowNum = salesIdx + 2;
+
+            CLUSTERS.forEach(cl => {
+              const colName = salesColByCl[cl];
+              const rawVal = sRow[colName];
+              const cellAddr = getCellAddr('Продажи_28д', salesIdx, colName);
+              const inMatrix = presentClusters.includes(cl);
+
+              if (inMatrix) {
+                if (isBlank(rawVal) || Number.isNaN(Number(rawVal))) {
+                  issues3.push({
+                    severity: 'error',
+                    sheet: 'Продажи_28д',
+                    row: excelRowNum,
+                    cell: `${cellAddr} (${colName})`,
+                    desc: `Лист «Продажи_28д», строка ${excelRowNum}, ячейка ${cellAddr} (${colName}): отсутствует значение продаж для ${skuId}, хотя SKU входит в кластер ${cl} по матрице (is_new = ЛОЖЬ).`
+                  });
+                }
+              } else {
+                // Заполнена продажа в кластере, куда SKU НЕ входит по матрице
+                if (!isBlank(rawVal)) {
+                  issues3.push({
+                    severity: 'warning',
+                    sheet: 'Продажи_28д',
+                    row: excelRowNum,
+                    cell: `${cellAddr} (${colName})`,
+                    desc: `Предупреждение: заполнена ячейка ${cellAddr} (${colName} = ${rawVal}) для ${skuId}, хотя SKU не входит в кластер ${cl} по действующей матрице.`
+                  });
+                }
+              }
+            });
+          }
+        }
+      });
+
+      const hasError3 = issues3.some(i => i.severity === 'error');
+      const hasWarn3 = issues3.some(i => i.severity === 'warning');
+      results.push({
+        id: 3,
+        title: 'Проверка пропусков продаж (пусто допустимо только вне матрицы или при is_new = ИСТИНА)',
+        status: hasError3 ? 'error' : (hasWarn3 ? 'warning' : 'passed'),
+        issues: issues3
+      });
+
+      // -----------------------------------------------------------------------
+      // ПРОВЕРКА 4: Наличие изменений относительно предыдущей загрузки
+      // -----------------------------------------------------------------------
+      const issues4 = [];
+      const history = getUploadHistory();
+      const dup = history.find(h => h.hash === appState.fileMeta.hash);
+      if (dup) {
+        issues4.push({
+          severity: 'error',
+          sheet: 'Книга целиком',
+          row: '—',
+          cell: `Хеш ${appState.fileMeta.hash.slice(0, 10)}`,
+          desc: `Файл полностью совпадает с загрузкой от ${dup.date} («${dup.fileName}»). Повторная загрузка без изменений заблокирована (для теста можно очистить историю).`
+        });
+      }
+      results.push({
+        id: 4,
+        title: 'Наличие изменений относительно предыдущей загрузки (защита от дубликатов)',
+        status: issues4.length === 0 ? 'passed' : 'error',
+        issues: issues4
+      });
+
+      // -----------------------------------------------------------------------
+      // ПРОВЕРКА 5: Проверка даты ввода active_from (>= 28 дней, кроме новинок)
+      // -----------------------------------------------------------------------
+      const issues5 = [];
+      const evalDate = new Date();
+      matrixRows.forEach((r, idx) => {
+        const rowNum = idx + 2;
+        const activeFromDate = parseExcelDate(r.active_from);
+        if (!activeFromDate) return; // Уже поймано в проверке 2
+
+        // Проверяем, есть ли в строке действующие (не новые) SKU
+        const rowSkus = matrixSkuCols.map(c => String(r[c] ?? '').trim()).filter(Boolean);
+        const nonNewSkus = rowSkus.filter(id => !(skuMap[id]?.is_new));
+        if (nonNewSkus.length === 0) return;
+
+        const diffDays = Math.floor((evalDate - activeFromDate) / (1000 * 60 * 60 * 24));
+        if (diffDays < 28) {
+          const cellAddr = getCellAddr('Матрица', idx, 'active_from');
+          issues5.push({
+            severity: 'error',
+            sheet: 'Матрица',
+            row: rowNum,
+            cell: `${cellAddr} (active_from)`,
+            desc: `ТК ${r.store_id}: дата ввода ${formatDateYYYYMMDD(activeFromDate)} (${diffDays} дн. назад) — требуется не менее 28 дней в матрице для оценки продаж (кроме новинок).`
+          });
+        }
+      });
+      results.push({
+        id: 5,
+        title: 'Проверка даты ввода (active_from): не менее 28 дней в матрице (кроме новинок)',
+        status: issues5.length === 0 ? 'passed' : 'error',
+        issues: issues5
+      });
+
+      // Сохраняем результаты
+      appState.validationResults = results;
+      const failedBlocks = results.filter(r => r.status === 'error').length;
+      appState.hasCriticalErrors = failedBlocks > 0;
+
+      appState.parsedData = {
+        rulesByCluster,
+        storeToCluster,
+        storesByCluster,
+        skuMap,
+        actualClustersBySku,
+        salesBySku,
+        matrixSkuCols,
+        salesColByCl
+      };
+
+      const errorItemsCount = results.reduce((acc, r) => acc + r.issues.filter(i => i.severity === 'error').length, 0);
+      logEvent(
+        appState.hasCriticalErrors ? 'ERROR' : 'INFO',
+        'VALIDATION',
+        `Валидация «${appState.fileMeta.name}»: критических блоков с ошибками — ${failedBlocks}/5 (ошибок: ${errorItemsCount}).`,
+        results.map(r => ({
+          check: r.id,
+          status: r.status,
+          issues: r.issues.map(i => `${i.sheet}!${i.cell}: ${i.desc}`)
+        }))
+      );
+
+      renderValidationResultsUI();
+    }
+
+    function renderValidationResultsUI() {
+      document.getElementById('validationPanel').classList.remove('hidden');
+      const container = document.getElementById('validationChecksContainer');
+
+      const errorCount = appState.validationResults.reduce((acc, r) => acc + r.issues.filter(i => i.severity === 'error').length, 0);
+      const warnCount = appState.validationResults.reduce((acc, r) => acc + r.issues.filter(i => i.severity === 'warning').length, 0);
+      const failedBlocks = appState.validationResults.filter(r => r.status === 'error').length;
+
+      document.getElementById('validationSummaryText').textContent = failedBlocks === 0
+        ? `Все 5 обязательных проверок пройдены${warnCount > 0 ? ` (предупреждений: ${warnCount})` : ''}. Можно переходить к параметрам расчёта.`
+        : `Обнаружены критические ошибки в ${failedBlocks} из 5 проверок (всего ошибок: ${errorCount}). Переход заблокирован.`;
+
+      document.getElementById('validationGlobalStatus').innerHTML = failedBlocks === 0
+        ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">✓ Контроль пройден</span>`
+        : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">✕ Найдены ошибки (${errorCount})</span>`;
+
+      document.getElementById('fileInfoBadge').innerHTML = failedBlocks === 0
+        ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Валидный</span>`
+        : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Ошибка валидации</span>`;
+
+      container.innerHTML = appState.validationResults.map(check => {
+        const isErr = check.status === 'error';
+        const isWarn = check.status === 'warning';
+        const icon = isErr
+          ? `<span class="w-6 h-6 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xs font-bold shrink-0">✕</span>`
+          : (isWarn
+              ? `<span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">!</span>`
+              : `<span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-bold shrink-0">✓</span>`);
+        const badge = isErr
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Ошибка (${check.issues.length})</span>`
+          : (isWarn
+              ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Предупреждение (${check.issues.length})</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Пройдено</span>`);
+
+        const detailsHtml = check.issues.length > 0 ? `
+          <div id="check-details-${check.id}" class="px-6 pb-4 ${isErr ? 'bg-rose-50/40' : 'bg-amber-50/40'}">
+            <div class="overflow-x-auto rounded-xl border ${isErr ? 'border-rose-200' : 'border-amber-200'} bg-white">
+              <table class="w-full text-xs text-left">
+                <thead class="${isErr ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-amber-50 text-amber-900 border-amber-200'} font-semibold border-b">
+                  <tr>
+                    <th class="px-3 py-2">Лист</th>
+                    <th class="px-3 py-2">Строка</th>
+                    <th class="px-3 py-2">Ячейка Excel</th>
+                    <th class="px-3 py-2">Описание проблемы</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                  ${check.issues.map(iss => `
+                    <tr>
+                      <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">${iss.sheet}</td>
+                      <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">${iss.row}</td>
+                      <td class="px-3 py-2 font-mono font-semibold ${iss.severity === 'error' ? 'text-rose-700' : 'text-amber-700'} whitespace-nowrap">${iss.cell}</td>
+                      <td class="px-3 py-2">${iss.desc}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div>
+            <button type="button" onclick="toggleCheckDetails(${check.id})" class="w-full px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50 transition text-left cursor-pointer">
+              <div class="flex items-center gap-3 min-w-0">
+                ${icon}
+                <span class="text-sm font-semibold text-slate-800">${check.id}. ${check.title}</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                ${badge}
+                ${check.issues.length > 0 ? `<svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>` : ''}
+              </div>
+            </button>
+            ${detailsHtml}
+          </div>
+        `;
+      }).join('');
+
+      const btn = document.getElementById('btnStep1Continue');
+      const hint = document.getElementById('step1Hint');
+      if (appState.hasCriticalErrors) {
+        btn.disabled = true;
+        hint.textContent = 'Кнопка «Продолжить» заблокирована: устраните ошибки валидации в файле Excel.';
+        hint.className = 'text-xs sm:text-sm text-rose-600 font-semibold';
+      } else {
+        btn.disabled = false;
+        hint.textContent = 'Все проверки пройдены успешно. Нажмите «Продолжить» для настройки параметров расчёта.';
+        hint.className = 'text-xs sm:text-sm text-emerald-700 font-semibold';
+      }
+    }
+
+    function toggleCheckDetails(id) {
+      const el = document.getElementById(`check-details-${id}`);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function handleUploadModeChange(radio) {
+      if (radio.value === 'overwrite') {
+        const history = getUploadHistory();
+        if (history.length >= 2 && !appState.overwriteConfirmed) {
+          document.getElementById('overwriteModalText').textContent =
+            `В базе уже хранится ${history.length} загрузок. Вы уверены, что хотите перезаписать все накопленные данные?`;
+          document.getElementById('overwriteModal').classList.remove('hidden');
+          return;
+        }
+        appState.uploadMode = 'overwrite';
+      } else {
+        appState.uploadMode = 'append';
+        appState.overwriteConfirmed = false;
+      }
+      logEvent('ACTION', 'UPLOAD', `Выбран режим загрузки: ${appState.uploadMode}`);
+    }
+
+    function cancelOverwriteMode() {
+      document.getElementById('overwriteModal').classList.add('hidden');
+      const appendRadio = document.querySelector('input[name="uploadMode"][value="append"]');
+      if (appendRadio) appendRadio.checked = true;
+      appState.uploadMode = 'append';
+      appState.overwriteConfirmed = false;
+      logEvent('ACTION', 'UPLOAD', 'Отмена перезаписи данных в модальном окне.');
+    }
+
+    function confirmOverwriteMode() {
+      document.getElementById('overwriteModal').classList.add('hidden');
+      appState.uploadMode = 'overwrite';
+      appState.overwriteConfirmed = true;
+      logEvent('ACTION', 'UPLOAD', 'Подтверждена перезапись данных в модальном окне.');
+      showToast('Выбран режим перезаписи данных.', 'warning');
+    }
+
+    function proceedFromStep1() {
+      if (appState.hasCriticalErrors || !appState.fileMeta) return;
+
+      let history = getUploadHistory();
+      const entry = {
+        date: formatDateYYYYMMDD(new Date()),
+        fileName: appState.fileMeta.name,
+        hash: appState.fileMeta.hash,
+        mode: appState.uploadMode
+      };
+      if (appState.uploadMode === 'overwrite') {
+        history = [entry];
+      } else if (!history.some(h => h.hash === entry.hash)) {
+        history.push(entry);
+      }
+      saveUploadHistory(history);
+
+      appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 2);
+      navigateToStep(2);
+    }
+
+    // =========================================================================
+    // 6. ЭКРАН 2: ПАРАМЕТРЫ РАСЧЁТА И ЭКОНОМИКА РОТАЦИИ
+    // =========================================================================
+    function initStep2UI() {
+      const skus = Object.values(appState.parsedData?.skuMap || {});
+      const newSkus = skus.filter(s => s.is_new);
+      const storesCount = Object.keys(appState.parsedData?.storeToCluster || {}).length;
+      const segments = Array.from(new Set(skus.map(s => s.segment))).filter(Boolean);
+
+      document.getElementById('datasetStatsBadges').innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">SKU: <strong>${skus.length}</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">ТК: <strong>${storesCount}</strong></span>
+        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">Сегменты: <strong>${segments.join(', ')}</strong></span>
+      `;
+
+      const toggle = document.getElementById('paramIncludeNew');
+      const badge = document.getElementById('newSkuCountBadge');
+      const notice = document.getElementById('newSkuDisabledNotice');
+
+      badge.textContent = `${newSkus.length} поз.`;
+      if (newSkus.length === 0) {
+        toggle.checked = false;
+        toggle.disabled = true;
+        notice.classList.remove('hidden');
+      } else {
+        toggle.disabled = false;
+        toggle.checked = appState.params.includeNew;
+        notice.classList.add('hidden');
+      }
+
+      // Калибровка пилотов
+      const tbody = document.getElementById('pilotHistoryTableBody');
+      let sumF = 0, sumA = 0;
+      tbody.innerHTML = PILOT_HISTORY.map(p => {
+        sumF += p.forecast;
+        sumA += p.actual;
+        const dev = ((p.actual - p.forecast) / p.forecast * 100).toFixed(1);
+        return `
+          <tr>
+            <td class="px-3 py-2 font-medium text-slate-800">${p.name}</td>
+            <td class="px-3 py-2 text-right font-mono">${formatRub(p.forecast)}</td>
+            <td class="px-3 py-2 text-right font-mono">${formatRub(p.actual)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-rose-600">${dev}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      const recDisc = Math.abs((sumA - sumF) / sumF * 100).toFixed(1);
+      document.getElementById('recDiscountText').textContent = `${recDisc}%`;
+      document.getElementById('recDiscountBtnVal').textContent = recDisc;
+      document.getElementById('recDiscountNote').textContent = `-${recDisc}%`;
+
+      syncTransitionCardStyles();
+    }
+
+    function syncTransitionCardStyles() {
+      const cbs = document.querySelectorAll('.transition-checkbox');
+      let allChecked = true;
+      cbs.forEach(cb => {
+        const card = cb.closest('.transition-card');
+        if (cb.checked) {
+          card.classList.add('border-indigo-500', 'bg-indigo-50/40');
+          card.classList.remove('border-slate-200', 'bg-white');
+        } else {
+          allChecked = false;
+          card.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+          card.classList.add('border-slate-200', 'bg-white');
+        }
+      });
+      document.getElementById('btnToggleAllTransitions').textContent = allChecked ? 'Снять все' : 'Выбрать все';
+    }
+
+    function toggleAllTransitions() {
+      const cbs = document.querySelectorAll('.transition-checkbox');
+      const allChecked = Array.from(cbs).every(cb => cb.checked);
+      cbs.forEach(cb => cb.checked = !allChecked);
+      syncTransitionCardStyles();
+    }
+
+    function applyRecommendedDiscount() {
+      const rec = document.getElementById('recDiscountBtnVal').textContent;
+      document.getElementById('paramDiscount').value = rec;
+      logEvent('ACTION', 'PARAMS', `Применён рекомендованный дисконт: ${rec}%`);
+      showToast(`Дисконт прогноза установлен на ${rec}%`, 'success');
+    }
+
+    /**
+     * Расчёт рекомендаций ротации по выбранным границам пересмотра:
+     * Для перехода source → target (например C→B):
+     * - кандидаты на повышение: SKU с min_cluster = source (+ новинки при флаге)
+     * - кандидаты на понижение: SKU с min_cluster = target
+     * - прогноз продаж/ТК в target = продажи в source * (1 - дисконт/100)
+     * - экономика = (прогноз_ввода * gp_ввода - факт_вывода * gp_вывода) * store_count_кластера
+     */
+    function runRotationCalculation() {
+      const includeNew = !document.getElementById('paramIncludeNew').disabled && document.getElementById('paramIncludeNew').checked;
+      const transitions = Array.from(document.querySelectorAll('.transition-checkbox:checked')).map(cb => cb.value);
+      const replacementRule = document.querySelector('input[name="replacementRule"]:checked')?.value || 'segment';
+      const discount = Math.max(0, Math.min(90, Number(document.getElementById('paramDiscount').value) || 0));
+
+      if (transitions.length === 0) {
+        showToast('Выберите хотя бы одну границу пересмотра (например, C→B).', 'warning');
+        return;
+      }
+
+      appState.params = { includeNew, transitions, replacementRule, discount };
+      logEvent('ACTION', 'PARAMS', 'Запущен расчёт ротации', appState.params);
+
+      const { skuMap, salesBySku, rulesByCluster, storesByCluster } = appState.parsedData;
+      const allSkus = Object.values(skuMap);
+      const discountMult = 1 - discount / 100;
+
+      const recommendations = [];
+      const usedIn = new Set();
+      const usedOut = new Set();
+      let seq = 1;
+
+      transitions.forEach(tr => {
+        const [sourceCl, targetCl] = tr.split('→');
+        const storeCount = rulesByCluster[targetCl]?.store_count || storesByCluster[targetCl]?.length || 10;
+
+        // 1. Кандидаты на ПОНИЖЕНИЕ (вывод из targetCl): не-новинки с min_cluster === targetCl
+        const outCandidates = allSkus
+          .filter(s => !s.is_new && s.min_cluster === targetCl && !usedOut.has(s.sku_id))
+          .map(s => {
+            const unitsOut = Number(salesBySku[s.sku_id]?.[targetCl] ?? 0);
+            const gpPerStoreOut = unitsOut * s.gp_per_unit_rub;
+            return { sku: s, unitsOut, gpPerStoreOut };
+          })
+          .sort((a, b) => a.gpPerStoreOut - b.gpPerStoreOut);
+
+        // 2. Кандидаты на ПОВЫШЕНИЕ (ввод в targetCl): не-новинки с min_cluster === sourceCl
+        const inCandidates = allSkus
+          .filter(s => !s.is_new && s.min_cluster === sourceCl && !usedIn.has(s.sku_id))
+          .map(s => {
+            const baseUnits = Number(salesBySku[s.sku_id]?.[sourceCl] ?? 0);
+            const forecastUnits = baseUnits * discountMult;
+            const gpPerStoreIn = forecastUnits * s.gp_per_unit_rub;
+            return { sku: s, baseUnits, forecastUnits, gpPerStoreIn };
+          });
+
+        // 3. Новинки (если включён флаг includeNew)
+        if (includeNew) {
+          allSkus
+            .filter(s => s.is_new && !usedIn.has(s.sku_id))
+            .forEach(s => {
+              // Оцениваем базовый спрос новинки как среднее по её сегменту в sourceCl (или targetCl)
+              const segPeers = allSkus.filter(p => !p.is_new && p.segment === s.segment && salesBySku[p.sku_id]?.[sourceCl] !== null);
+              const avgUnits = segPeers.length > 0
+                ? segPeers.reduce((acc, p) => acc + Number(salesBySku[p.sku_id][sourceCl] || 0), 0) / segPeers.length
+                : 55;
+              const forecastUnits = avgUnits * discountMult;
+              const gpPerStoreIn = forecastUnits * s.gp_per_unit_rub;
+              inCandidates.push({ sku: s, baseUnits: avgUnits, forecastUnits, gpPerStoreIn });
+            });
+        }
+
+        inCandidates.sort((a, b) => b.gpPerStoreIn - a.gpPerStoreIn);
+
+        // 4. Подбор пар с положительным эффектом по валовой прибыли
+        inCandidates.forEach(inItem => {
+          if (usedIn.has(inItem.sku.sku_id)) return;
+
+          const matchedOut = outCandidates.find(outItem => {
+            if (usedOut.has(outItem.sku.sku_id)) return false;
+            if (replacementRule === 'segment' && outItem.sku.segment !== inItem.sku.segment) return false;
+            const effectRub = (inItem.gpPerStoreIn - outItem.gpPerStoreOut) * storeCount;
+            return effectRub > 0;
+          });
+
+          if (matchedOut) {
+            usedIn.add(inItem.sku.sku_id);
+            usedOut.add(matchedOut.sku.sku_id);
+
+            const effectRub = (inItem.gpPerStoreIn - matchedOut.gpPerStoreOut) * storeCount;
+            recommendations.push({
+              id: `PAIR-${String(seq++).padStart(2, '0')}`,
+              transition: tr,
+              sourceCl,
+              targetCl,
+              storeCount,
+              segment: inItem.sku.segment,
+              outSku: matchedOut.sku,
+              originalOutSku: matchedOut.sku,
+              unitsOut: matchedOut.unitsOut,
+              originalUnitsOut: matchedOut.unitsOut,
+              gpPerStoreOut: matchedOut.gpPerStoreOut,
+              originalGpPerStoreOut: matchedOut.gpPerStoreOut,
+              inSku: inItem.sku,
+              forecastUnitsIn: inItem.forecastUnits,
+              gpPerStoreIn: inItem.gpPerStoreIn,
+              effectRub,
+              status: 'pending',
+              outRejectedOnly: false
+            });
+          }
+        });
+      });
+
+      appState.recommendations = recommendations;
+      appState.selectedIds = new Set();
+
+      logEvent('INFO', 'CALC', `Расчёт завершён. Найдено выгодных пар ротации: ${recommendations.length}.`);
+
+      if (recommendations.length === 0) {
+        // Если выгодных изменений нет — уведомление и переход сразу на Экран 4
+        appState.maxUnlockedStep = 4;
+        showToast('Выгодных изменений в ассортименте не найдено. Переход к итоговым выгрузкам.', 'info');
+        navigateToStep(4);
+      } else {
+        appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 3);
+        navigateToStep(3);
+      }
+    }
+
+    // =========================================================================
+    // 7. ЭКРАН 3: СОГЛАСОВАНИЕ И СВЯЗАННОЕ СОГЛАСОВАНИЕ («МАТРЁШКА»)
+    // =========================================================================
+    function renderStep3UI() {
+      const segSelect = document.getElementById('filterSegment');
+      const prevVal = segSelect.value;
+      const segs = Array.from(new Set(appState.recommendations.map(r => r.segment))).sort();
+      segSelect.innerHTML = `<option value="ALL">Все сегменты</option>` + segs.map(s => `<option value="${s}">${s}</option>`).join('');
+      if (segs.includes(prevVal)) segSelect.value = prevVal;
+
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function updateStep3KPIs() {
+      const recs = appState.recommendations;
+      const approved = recs.filter(r => r.status === 'approved');
+      const rejected = recs.filter(r => r.status === 'rejected');
+      const postponed = recs.filter(r => r.status === 'postponed');
+
+      const approvedProfit = approved.reduce((acc, r) => acc + r.effectRub, 0);
+      const totalPotential = recs.reduce((acc, r) => acc + Math.max(0, r.effectRub), 0);
+
+      document.getElementById('kpiTotal').textContent = recs.length;
+      document.getElementById('kpiApproved').textContent = approved.length;
+      document.getElementById('kpiRejected').textContent = rejected.length;
+      document.getElementById('kpiPostponed').textContent = postponed.length;
+      document.getElementById('kpiProfitRub').textContent = formatSignedRub(approvedProfit);
+      document.getElementById('kpiProfitPct').textContent = `Потенциал всех: ${formatSignedRub(totalPotential)}`;
+    }
+
+    function getFilteredRecommendations() {
+      const fTr = document.getElementById('filterTransition').value;
+      const fSeg = document.getElementById('filterSegment').value;
+      const fSt = document.getElementById('filterStatus').value;
+
+      return appState.recommendations.filter(r => {
+        if (fTr !== 'ALL' && r.transition !== fTr) return false;
+        if (fSeg !== 'ALL' && r.segment !== fSeg) return false;
+        if (fSt === 'conflict') return r.outRejectedOnly;
+        if (fSt !== 'ALL' && r.status !== fSt) return false;
+        return true;
+      });
+    }
+
+    /**
+     * Подбирает альтернативные SKU для понижения из того же targetCl (с учётом правила сегмента)
+     */
+    function getAlternativeOutCandidates(rec) {
+      const { skuMap, salesBySku } = appState.parsedData;
+      const busyOutIds = new Set(
+        appState.recommendations
+          .filter(other => other.id !== rec.id && other.status !== 'rejected')
+          .map(other => other.outSku.sku_id)
+      );
+
+      return Object.values(skuMap)
+        .filter(s => {
+          if (s.is_new) return false;
+          if (s.sku_id === rec.outSku.sku_id) return false;
+          if (busyOutIds.has(s.sku_id)) return false;
+          if (s.min_cluster !== rec.targetCl) return false;
+          if (appState.params.replacementRule === 'segment' && s.segment !== rec.inSku.segment) return false;
+          return true;
+        })
+        .map(s => {
+          const unitsOut = Number(salesBySku[s.sku_id]?.[rec.targetCl] ?? 0);
+          const gpPerStoreOut = unitsOut * s.gp_per_unit_rub;
+          return { sku: s, unitsOut, gpPerStoreOut };
+        })
+        .sort((a, b) => a.gpPerStoreOut - b.gpPerStoreOut);
+    }
+
+    function renderRecommendationsTable() {
+      const list = getFilteredRecommendations();
+      const tbody = document.getElementById('recommendationsTableBody');
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-8 text-center text-sm text-slate-400">По выбранным фильтрам записей не найдено.</td></tr>`;
+        updateBulkButtonsUI();
+        return;
+      }
+
+      tbody.innerHTML = list.map(r => {
+        const checked = appState.selectedIds.has(r.id) ? 'checked' : '';
+        const badges = {
+          pending: `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Ожидает</span>`,
+          approved: `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Согласовано</span>`,
+          rejected: `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Отклонено</span>`,
+          postponed: `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Отложено</span>`
+        };
+        const statusHtml = r.outRejectedOnly
+          ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">Нужна замена вывода</span>`
+          : badges[r.status];
+
+        const rowClass = r.outRejectedOnly ? 'bg-rose-50/40' : (r.status === 'approved' ? 'bg-emerald-50/20' : '');
+
+        let conflictRow = '';
+        if (r.outRejectedOnly) {
+          const alts = getAlternativeOutCandidates(r);
+          const optionsHtml = alts.length > 0
+            ? alts.map(a => `<option value="${a.sku.sku_id}">${a.sku.sku_id} — ${a.sku.sku_name} (${a.unitsOut.toFixed(1)} шт/ТК, ВП ${formatRub(a.gpPerStoreOut)}/ТК)</option>`).join('')
+            : `<option value="">Нет доступных альтернативных SKU в кластере ${r.targetCl}</option>`;
+
+          conflictRow = `
+            <tr class="bg-amber-50/80 border-t border-amber-200">
+              <td colspan="8" class="px-5 py-3.5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="flex items-start gap-2.5 text-xs text-amber-900">
+                    <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+                    <div>
+                      <p class="font-bold">Связанное согласование: ввод ${r.inSku.sku_id} заблокирован</p>
+                      <p class="text-amber-800 mt-0.5">Понижение ${r.outSku.sku_id} отклонено вручную. Чтобы избежать переполнения слотов и нарушения «матрёшки», выберите альтернативный SKU на вывод из кластера ${r.targetCl} или отклоните пару целиком.</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <select id="alt-select-${r.id}" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 max-w-xs">
+                      ${optionsHtml}
+                    </select>
+                    <button type="button" onclick="applyAlternativeOut('${r.id}')" ${alts.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-semibold transition cursor-pointer">
+                      Применить замену
+                    </button>
+                    <button type="button" onclick="restoreOriginalOut('${r.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                      Вернуть вывод
+                    </button>
+                    <button type="button" onclick="setRecommendationStatus('${r.id}', 'rejected')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition cursor-pointer">
+                      Отклонить пару
+                    </button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
+
+        return `
+          <tr class="${rowClass} hover:bg-slate-50/70 transition">
+            <td class="px-4 py-3.5 align-top">
+              <input type="checkbox" ${checked} onchange="toggleRowSelect('${r.id}', this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            </td>
+            <td class="px-3 py-3.5 align-top whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${r.transition}</span>
+              <div class="text-[11px] text-slate-500 mt-1">${r.storeCount} ТК в ${r.targetCl}</div>
+            </td>
+            <td class="px-3 py-3.5 align-top whitespace-nowrap text-xs font-medium text-slate-700">${r.segment}</td>
+            <td class="px-3 py-3.5 align-top">
+              <div class="${r.outRejectedOnly ? 'line-through text-slate-400' : 'text-slate-900'} font-medium text-xs sm:text-sm">${r.outSku.sku_name}</div>
+              <div class="text-[11px] text-slate-500 mt-1">
+                <span class="font-mono font-semibold text-slate-700">${r.outSku.sku_id}</span> •
+                ${r.unitsOut.toFixed(1)} шт/ТК × ${r.outSku.gp_per_unit_rub} ₽ = <strong class="text-slate-700">${formatRub(r.gpPerStoreOut)}/ТК</strong>
+              </div>
+              ${!r.outRejectedOnly && r.status !== 'rejected' ? `
+                <button type="button" onclick="rejectOutOnly('${r.id}')" class="mt-1.5 text-[11px] font-semibold text-rose-600 hover:text-rose-800 underline decoration-dotted cursor-pointer">
+                  Отклонить только вывод
+                </button>
+              ` : ''}
+            </td>
+            <td class="px-3 py-3.5 align-top">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-medium text-slate-900 text-xs sm:text-sm">${r.inSku.sku_name}</span>
+                ${r.inSku.is_new ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-600 text-white uppercase">Новинка</span>` : ''}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">
+                <span class="font-mono font-semibold text-slate-700">${r.inSku.sku_id}</span> •
+                прогноз ${r.forecastUnitsIn.toFixed(1)} шт/ТК × ${r.inSku.gp_per_unit_rub} ₽ = <strong class="text-emerald-700">${formatRub(r.gpPerStoreIn)}/ТК</strong>
+              </div>
+            </td>
+            <td class="px-3 py-3.5 align-top text-right whitespace-nowrap">
+              <div class="font-bold text-xs sm:text-sm ${r.effectRub >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatSignedRub(r.effectRub)}</div>
+              <div class="text-[11px] text-slate-400">за 28 дней</div>
+            </td>
+            <td class="px-3 py-3.5 align-top whitespace-nowrap">${statusHtml}</td>
+            <td class="px-4 py-3.5 align-top text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="setRecommendationStatus('${r.id}', 'approved')" ${r.outRejectedOnly ? 'disabled title="Выберите замену на вывод"' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed transition cursor-pointer">
+                  Согл.
+                </button>
+                <button type="button" onclick="setRecommendationStatus('${r.id}', 'rejected')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer">
+                  Откл.
+                </button>
+                <button type="button" onclick="setRecommendationStatus('${r.id}', 'postponed')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 transition cursor-pointer">
+                  Отлож.
+                </button>
+              </div>
+            </td>
+          </tr>
+          ${conflictRow}
+        `;
+      }).join('');
+
+      updateBulkButtonsUI();
+    }
+
+    function setRecommendationStatus(id, status) {
+      const rec = appState.recommendations.find(r => r.id === id);
+      if (!rec) return;
+      if (status === 'approved' && rec.outRejectedOnly) {
+        showToast('Нельзя согласовать ввод без выбора альтернативного вывода (защита «матрёшки»).', 'error');
+        return;
+      }
+      rec.status = status;
+      if (status === 'rejected') rec.outRejectedOnly = false;
+      logEvent('ACTION', 'MANAGER', `Пара ${id} (${rec.outSku.sku_id} → ${rec.inSku.sku_id}): статус «${status}»`);
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function rejectOutOnly(id) {
+      const rec = appState.recommendations.find(r => r.id === id);
+      if (!rec) return;
+      rec.outRejectedOnly = true;
+      if (rec.status === 'approved') rec.status = 'pending';
+      logEvent('WARN', 'MANAGER', `Отклонён вывод ${rec.outSku.sku_id} в паре ${id}. Ввод ${rec.inSku.sku_id} заблокирован до выбора замены.`);
+      showToast('Вывод отклонён. Выберите замену на вывод или отклоните пару.', 'warning');
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function applyAlternativeOut(id) {
+      const rec = appState.recommendations.find(r => r.id === id);
+      const sel = document.getElementById(`alt-select-${id}`);
+      if (!rec || !sel || !sel.value) return;
+
+      const newSku = appState.parsedData.skuMap[sel.value];
+      const unitsOut = Number(appState.parsedData.salesBySku[sel.value]?.[rec.targetCl] ?? 0);
+      const gpPerStoreOut = unitsOut * newSku.gp_per_unit_rub;
+      const oldId = rec.outSku.sku_id;
+
+      rec.outSku = newSku;
+      rec.unitsOut = unitsOut;
+      rec.gpPerStoreOut = gpPerStoreOut;
+      rec.effectRub = (rec.gpPerStoreIn - gpPerStoreOut) * rec.storeCount;
+      rec.outRejectedOnly = false;
+
+      logEvent('ACTION', 'MANAGER', `Пара ${id}: замена вывода ${oldId} → ${newSku.sku_id}. Новый эффект: ${formatSignedRub(rec.effectRub)}`);
+      showToast(`Выбран альтернативный вывод: ${newSku.sku_id}`, 'success');
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function restoreOriginalOut(id) {
+      const rec = appState.recommendations.find(r => r.id === id);
+      if (!rec) return;
+      rec.outSku = rec.originalOutSku;
+      rec.unitsOut = rec.originalUnitsOut;
+      rec.gpPerStoreOut = rec.originalGpPerStoreOut;
+      rec.effectRub = (rec.gpPerStoreIn - rec.gpPerStoreOut) * rec.storeCount;
+      rec.outRejectedOnly = false;
+      logEvent('ACTION', 'MANAGER', `Пара ${id}: восстановлен исходный вывод ${rec.outSku.sku_id}`);
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function toggleRowSelect(id, checked) {
+      if (checked) appState.selectedIds.add(id);
+      else appState.selectedIds.delete(id);
+      updateBulkButtonsUI();
+    }
+
+    function toggleSelectAll(master) {
+      getFilteredRecommendations().forEach(r => {
+        if (master.checked) appState.selectedIds.add(r.id);
+        else appState.selectedIds.delete(r.id);
+      });
+      renderRecommendationsTable();
+    }
+
+    function updateBulkButtonsUI() {
+      const count = appState.selectedIds.size;
+      document.getElementById('selectedCountLabel').textContent = `Выбрано: ${count}`;
+      ['btnBulkApprove', 'btnBulkReject', 'btnBulkPostpone'].forEach(id => {
+        document.getElementById(id).disabled = count === 0;
+      });
+    }
+
+    function bulkAction(status) {
+      let ok = 0, skipped = 0;
+      appState.selectedIds.forEach(id => {
+        const rec = appState.recommendations.find(r => r.id === id);
+        if (!rec) return;
+        if (status === 'approved' && rec.outRejectedOnly) {
+          skipped++;
+          return;
+        }
+        rec.status = status;
+        if (status === 'rejected') rec.outRejectedOnly = false;
+        ok++;
+      });
+      appState.selectedIds.clear();
+      document.getElementById('selectAllCheckbox').checked = false;
+      logEvent('ACTION', 'MANAGER', `Массовое действие «${status}»: применено ${ok}, пропущено из-за конфликта ${skipped}.`);
+      showToast(skipped > 0 ? `Применено: ${ok}. Пропущено (конфликт): ${skipped}.` : `Применено к ${ok} позициям.`, skipped > 0 ? 'warning' : 'success');
+      updateStep3KPIs();
+      renderRecommendationsTable();
+    }
+
+    function proceedToExports() {
+      appState.maxUnlockedStep = Math.max(appState.maxUnlockedStep, 4);
+      navigateToStep(4);
+    }
+
+    // =========================================================================
+    // 8. ЭКРАН 4: ИТОГОВЫЕ ВЫГРУЗКИ (EXCEL + ОБНОВЛЁННАЯ МАТРИЦА + ЛОГИ)
+    // =========================================================================
+    function getRotationDates() {
+      const today = new Date();
+      return {
+        purchaseBlockFrom: formatDateYYYYMMDD(addDays(today, 1)),
+        activeTo: formatDateYYYYMMDD(addDays(today, 14)),
+        activeFrom: formatDateYYYYMMDD(addDays(today, 14))
+      };
+    }
+
+    function buildUpdatedMatrixPayload() {
+      const approved = appState.recommendations.filter(r => r.status === 'approved');
+      const dates = getRotationDates();
+      const { storeToCluster, matrixSkuCols } = appState.parsedData;
+
+      // Копия широкой Матрицы
+      const updatedWideMatrix = (appState.sheetObjects['Матрица'] || []).map(row => ({
+        ...row,
+        purchase_block_from: row.purchase_block_from ?? null,
+        active_to: row.active_to ?? null
+      }));
+
+      const erpChangesRows = [];
+
+      approved.forEach(r => {
+        // В каждом ТК целевого кластера заменяем слот outSku -> inSku и проставляем даты ротации
+        updatedWideMatrix.forEach(row => {
+          const sid = String(row.store_id ?? '').trim();
+          if (storeToCluster[sid] !== r.targetCl) return;
+
+          for (const col of matrixSkuCols) {
+            if (String(row[col] ?? '').trim() === r.outSku.sku_id) {
+              row[col] = r.inSku.sku_id;
+              break;
+            }
+          }
+          row.purchase_block_from = dates.purchaseBlockFrom;
+          row.active_to = dates.activeTo;
+          row.active_from = dates.activeFrom;
+        });
+
+        // Строки для превью и отдельного листа ERP-изменений
+        erpChangesRows.push({
+          sku_id: r.outSku.sku_id,
+          sku_name: r.outSku.sku_name,
+          cluster: r.targetCl,
+          action: 'Вывод (понижение)',
+          purchase_block_from: dates.purchaseBlockFrom,
+          active_to: dates.activeTo,
+          active_from: '—'
+        });
+        erpChangesRows.push({
+          sku_id: r.inSku.sku_id,
+          sku_name: r.inSku.sku_name,
+          cluster: r.targetCl,
+          action: r.inSku.is_new ? 'Ввод (новинка)' : 'Ввод (повышение)',
+          purchase_block_from: '—',
+          active_to: '—',
+          active_from: dates.activeFrom
+        });
+      });
+
+      return { updatedWideMatrix, erpChangesRows, dates };
+    }
+
+    function renderStep4UI() {
+      const approved = appState.recommendations.filter(r => r.status === 'approved');
+      const totalProfit = approved.reduce((acc, r) => acc + r.effectRub, 0);
+      const { erpChangesRows, dates } = buildUpdatedMatrixPayload();
+
+      document.getElementById('noChangesBanner').classList.toggle('hidden', appState.recommendations.length > 0);
+      document.getElementById('exportSummaryPairs').textContent = approved.length;
+      document.getElementById('exportSummaryOut').textContent = approved.length;
+      document.getElementById('exportSummaryIn').textContent = approved.length;
+      document.getElementById('exportSummaryProfit').textContent = formatSignedRub(totalProfit);
+
+      document.getElementById('exportDatesOutHint').textContent = `Блок: ${dates.purchaseBlockFrom} • Вывод: ${dates.activeTo}`;
+      document.getElementById('exportDatesInHint').textContent = `Ввод: ${dates.activeFrom}`;
+      document.getElementById('dateRuleBlock').textContent = dates.purchaseBlockFrom;
+      document.getElementById('dateRuleActiveTo').textContent = dates.activeTo;
+      document.getElementById('dateRuleActiveFrom').textContent = dates.activeFrom;
+
+      const btnMatrix = document.getElementById('btnDownloadMatrix');
+      const hint = document.getElementById('updatedMatrixDisabledHint');
+      const previewWrap = document.getElementById('updatedMatrixPreviewContainer');
+      const previewBody = document.getElementById('updatedMatrixPreviewBody');
+
+      if (approved.length === 0) {
+        btnMatrix.disabled = true;
+        hint.classList.remove('hidden');
+        previewWrap.classList.add('hidden');
+      } else {
+        btnMatrix.disabled = false;
+        hint.classList.add('hidden');
+        previewWrap.classList.remove('hidden');
+        previewBody.innerHTML = erpChangesRows.map(r => `
+          <tr>
+            <td class="px-2.5 py-2 font-mono font-semibold text-slate-800">${r.sku_id}</td>
+            <td class="px-2.5 py-2 font-bold text-indigo-700">${r.cluster}</td>
+            <td class="px-2.5 py-2">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${r.action.startsWith('Вывод') ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${r.action}</span>
+            </td>
+            <td class="px-2.5 py-2 font-mono ${r.purchase_block_from !== '—' ? 'text-rose-700 font-semibold' : 'text-slate-400'}">${r.purchase_block_from}</td>
+            <td class="px-2.5 py-2 font-mono ${r.active_to !== '—' ? 'text-rose-700 font-semibold' : 'text-slate-400'}">${r.active_to}</td>
+            <td class="px-2.5 py-2 font-mono ${r.active_from !== '—' ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${r.active_from}</td>
+          </tr>
+        `).join('');
+      }
+
+      renderLogsPreview();
+    }
+
+    function renderLogsPreview() {
+      const box = document.getElementById('logsPreviewBox');
+      const colors = { INFO: 'text-sky-400', ACTION: 'text-emerald-400', WARN: 'text-amber-400', ERROR: 'text-rose-400' };
+      box.innerHTML = appState.logs.map(l => {
+        const t = l.timestamp.replace('T', ' ').slice(0, 19);
+        return `
+          <div class="leading-relaxed">
+            <span class="text-slate-500">[${t}]</span>
+            <span class="font-bold ${colors[l.level] || 'text-slate-300'}">[${l.level}]</span>
+            <span class="text-indigo-300">[${l.category}]</span>
+            <span class="text-slate-100">${l.message}</span>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function downloadReportExcel() {
+      try {
+        const scope = document.querySelector('input[name="reportScope"]:checked')?.value || 'full';
+        const wb = XLSX.utils.book_new();
+
+        if (scope === 'full') {
+          REQUIRED_SHEETS.forEach(name => {
+            if (appState.sheetObjects[name]) {
+              XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.sheetObjects[name]), name);
+            }
+          });
+          const calcRows = appState.recommendations.map(r => ({
+            'ID_пары': r.id,
+            'Переход': r.transition,
+            'ТК_в_кластере': r.storeCount,
+            'Сегмент': r.segment,
+            'Вывод_SKU': r.outSku.sku_id,
+            'Факт_шт_ТК': Number(r.unitsOut.toFixed(2)),
+            'GP_вывод_руб': r.outSku.gp_per_unit_rub,
+            'Ввод_SKU': r.inSku.sku_id,
+            'Прогноз_шт_ТК': Number(r.forecastUnitsIn.toFixed(2)),
+            'GP_ввод_руб': r.inSku.gp_per_unit_rub,
+            'Дисконт_%': appState.params.discount,
+            'Эффект_ВП_28д_руб': Math.round(r.effectRub)
+          }));
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(calcRows.length ? calcRows : [{ 'Статус': 'Нет расчётных пар' }]), 'Расчёт');
+        }
+
+        const stRu = { pending: 'Ожидает', approved: 'Согласовано', rejected: 'Отклонено', postponed: 'Отложено' };
+        const resRows = appState.recommendations.map(r => ({
+          'ID': r.id,
+          'Переход': r.transition,
+          'Сегмент': r.segment,
+          'Выводимый_SKU': `${r.outSku.sku_id} — ${r.outSku.sku_name}`,
+          'Вводимый_SKU': `${r.inSku.sku_id} — ${r.inSku.sku_name}`,
+          'Новинка': r.inSku.is_new ? 'ИСТИНА' : 'ЛОЖЬ',
+          'Эффект_ВП_28д_руб': Math.round(r.effectRub),
+          'Решение_менеджера': r.outRejectedOnly ? 'Конфликт вывода' : (stRu[r.status] || r.status)
+        }));
+        XLSX.utils.book_append_sheet(
+          wb,
+          XLSX.utils.json_to_sheet(resRows.length ? resRows : [{ 'Сообщение': 'Выгодных изменений в ассортименте не найдено' }]),
+          'Результат'
+        );
+
+        const fname = `Отчет_дистрибуция_${scope === 'full' ? 'полный' : 'результат'}_${formatDateYYYYMMDD(new Date())}.xlsx`;
+        XLSX.writeFile(wb, fname);
+        logEvent('ACTION', 'EXPORT', `Скачан отчёт Excel: ${fname}`);
+        showToast(`Отчёт «${fname}» скачан.`, 'success');
+      } catch (err) {
+        logEvent('ERROR', 'EXPORT', `Ошибка генерации отчёта: ${err.message}`);
+        showToast('Ошибка при формировании Excel-отчёта.', 'error');
+      }
+    }
+
+    function downloadUpdatedMatrixExcel() {
+      const approved = appState.recommendations.filter(r => r.status === 'approved');
+      if (approved.length === 0) return;
+      try {
+        const { updatedWideMatrix, erpChangesRows } = buildUpdatedMatrixPayload();
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(updatedWideMatrix), 'Матрица');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(erpChangesRows), 'Даты_ротации_ERP');
+
+        const fname = `Обновленная_Матрица_${formatDateYYYYMMDD(new Date())}.xlsx`;
+        XLSX.writeFile(wb, fname);
+        logEvent('ACTION', 'EXPORT', `Скачана обновлённая Матрица: ${fname} (согласовано пар: ${approved.length})`);
+        showToast(`Файл «${fname}» скачан.`, 'success');
+      } catch (err) {
+        logEvent('ERROR', 'EXPORT', `Ошибка генерации Матрицы: ${err.message}`);
+        showToast('Ошибка при формировании обновлённой Матрицы.', 'error');
+      }
+    }
+
+    function downloadLogs(format) {
+      const stamp = formatDateYYYYMMDD(new Date());
+      let content = '', mime = '';
+      if (format === 'json') {
+        content = JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          fileMeta: appState.fileMeta,
+          params: appState.params,
+          validationResults: appState.validationResults,
+          logs: appState.logs
+        }, null, 2);
+        mime = 'application/json;charset=utf-8';
+      } else {
+        content = appState.logs.map(l =>
+          `[${l.timestamp}] [${l.level}] [${l.category}] ${l.message}${l.details ? ' | ' + JSON.stringify(l.details) : ''}`
+        ).join('\n');
+        mime = 'text/plain;charset=utf-8';
+      }
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sku_dashboard_logs_${stamp}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      logEvent('ACTION', 'EXPORT', `Скачан файл логов (.${format})`);
+      showToast(`Логи (.${format}) скачаны.`, 'success');
+    }
+
+    // =========================================================================
+    // 9. ИНИЦИАЛИЗАЦИЯ
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupDropzone();
+      renderUploadHistoryUI();
+      navigateToStep(1);
+      logEvent('INFO', 'SYSTEM', 'Веб-дашборд управления дистрибуцией SKU инициализирован.');
+    });
+  </script>
+</body>
+</html>
